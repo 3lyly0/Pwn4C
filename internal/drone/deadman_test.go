@@ -84,13 +84,13 @@ func TestDeadmanPersistVsIdle(t *testing.T) {
 			t.Fatalf("start: %v", err)
 		}
 		drainStream(t, udp, 4*time.Second)
-		if _, err := client.GetStatus(); err == nil {
+		if _, err := client.GetStatus(context.Background()); err == nil {
 			t.Fatal("GET_STATUS succeeded after 4s with no control traffic")
 		}
 		_ = client.Close()
 		again := dialControl(t)
 		defer again.Close()
-		st, err := again.GetStatus()
+		st, err := again.GetStatus(context.Background())
 		if err != nil {
 			t.Fatalf("reconnect status: %v", err)
 		}
@@ -113,13 +113,13 @@ func TestDeadmanPersistVsIdle(t *testing.T) {
 			t.Fatalf("start: %v", err)
 		}
 		drainStream(t, udp, 4*time.Second)
-		if _, err := client.GetStatus(); err == nil {
+		if _, err := client.GetStatus(context.Background()); err == nil {
 			t.Fatal("original client still accepted a command")
 		}
 		_ = client.Close()
 		again := dialControl(t)
 		defer again.Close()
-		st, err := again.GetStatus()
+		st, err := again.GetStatus(context.Background())
 		if err != nil {
 			t.Fatalf("reconnect status: %v", err)
 		}
@@ -142,13 +142,13 @@ func TestDeadmanPersistVsIdle(t *testing.T) {
 			t.Fatalf("start: %v", err)
 		}
 		drainStream(t, udp, 4*time.Second)
-		if _, err := client.GetStatus(); err == nil {
+		if _, err := client.GetStatus(context.Background()); err == nil {
 			t.Fatal("original client still accepted a command")
 		}
 		_ = client.Close()
 		again := dialControl(t)
 		defer again.Close()
-		st, err := again.GetStatus()
+		st, err := again.GetStatus(context.Background())
 		if err != nil {
 			t.Fatalf("reconnect status: %v", err)
 		}

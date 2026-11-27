@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 
@@ -31,7 +32,7 @@ Inside the menu, actions that need a network operate on the selected one
 		target = resolveTargetOrExit(target)
 		client := connectOrExit(target)
 
-		status, err := client.GetStatus()
+		status, err := client.GetStatus(context.Background())
 		if err == nil {
 			fmt.Printf("[+] Session opened: %s @ %s (firmware %s)\n",
 				status.DroneID, target, status.FirmwareVersion)

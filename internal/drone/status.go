@@ -1,9 +1,12 @@
 package drone
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // StatusData represents telemetry payload in GET_STATUS
@@ -57,8 +60,10 @@ type DiagnosticsData struct {
 }
 
 // GetStatus queries current drone telemetry
-func (c *ControlClient) GetStatus() (*StatusData, error) {
-	resp, err := c.SendCommand("GET_STATUS", nil)
+func (c *ControlClient) GetStatus(ctx context.Context) (*StatusData, error) {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_GetStatus{GetStatus: &protocolv1.GetStatusParams{}},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -77,8 +82,10 @@ func (c *ControlClient) GetStatus() (*StatusData, error) {
 }
 
 // GetDiagnostics queries kernel & hardware diagnostics
-func (c *ControlClient) GetDiagnostics() (*DiagnosticsData, error) {
-	resp, err := c.SendCommand("GET_DIAGNOSTICS", nil)
+func (c *ControlClient) GetDiagnostics(ctx context.Context) (*DiagnosticsData, error) {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_GetDiagnostics{GetDiagnostics: &protocolv1.GetDiagnosticsParams{}},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -97,8 +104,10 @@ func (c *ControlClient) GetDiagnostics() (*DiagnosticsData, error) {
 }
 
 // Reboot triggers a hardware reboot of the drone
-func (c *ControlClient) Reboot() error {
-	resp, err := c.SendCommand("REBOOT", nil)
+func (c *ControlClient) Reboot(ctx context.Context) error {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_Reboot{Reboot: &protocolv1.RebootParams{}},
+	})
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -98,7 +99,7 @@ Add --follow to leave the drone watching the new channel until Ctrl+C.`,
 		client := connectOrExit(target)
 		defer client.Close()
 
-		status, err := client.GetStatus()
+		status, err := client.GetStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to query drone status: %v\n", err)
 			os.Exit(1)
@@ -115,14 +116,14 @@ Add --follow to leave the drone watching the new channel until Ctrl+C.`,
 		weStarted := false
 		if !status.MonitorActive {
 			fmt.Printf("[+] Activating monitor mode on channel %d...\n", channel)
-			if err := client.StartMonitor(channel); err != nil {
+			if err := client.StartMonitor(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 				os.Exit(1)
 			}
 			weStarted = true
 		} else if status.Channel != channel {
 			fmt.Printf("[+] Switching channel from %d to %d...\n", status.Channel, channel)
-			if err := client.SetChannel(channel); err != nil {
+			if err := client.SetChannel(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to switch channel: %v\n", err)
 				os.Exit(1)
 			}
@@ -184,7 +185,7 @@ Add --follow to leave the drone watching the new channel until Ctrl+C.`,
 			queued, dropped, pending)
 
 		if csaFollow {
-			if err := client.SetChannel(csaTo); err != nil {
+			if err := client.SetChannel(context.Background(), csaTo); err != nil {
 				fmt.Printf("[!] Failed to move the radio to channel %d: %v\n", csaTo, err)
 			} else {
 				fmt.Printf("[+] Radio on channel %d — watching for clients that obeyed.\n", csaTo)
@@ -195,7 +196,7 @@ Add --follow to leave the drone watching the new channel until Ctrl+C.`,
 
 		if weStarted {
 			fmt.Println("[*] Stopping monitor mode...")
-			if err := client.StopMonitor(); err != nil {
+			if err := client.StopMonitor(context.Background()); err != nil {
 				fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 			}
 		}

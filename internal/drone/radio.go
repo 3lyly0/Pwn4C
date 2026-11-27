@@ -1,9 +1,12 @@
 package drone
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // TxPowerResult reports what the PA actually accepted. MT7628 clamps high
@@ -24,11 +27,11 @@ type MACResult struct {
 }
 
 // SetChannel switches current monitor channel
-func (c *ControlClient) SetChannel(channel int) error {
-	params := map[string]interface{}{
-		"channel": channel,
-	}
-	resp, err := c.SendCommand("SET_CHANNEL", params)
+func (c *ControlClient) SetChannel(ctx context.Context, channel int) error {
+	ch := int32(channel)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_SetChannel{SetChannel: &protocolv1.SetChannelParams{Channel: &ch}},
+	})
 	if err != nil {
 		return err
 	}
@@ -42,19 +45,19 @@ func (c *ControlClient) SetChannel(channel int) error {
 }
 
 // SetTxPower adjusts radio transmission power in dBm, discarding details.
-func (c *ControlClient) SetTxPower(powerDbm int) error {
-	_, err := c.SetTxPowerDetailed(powerDbm)
+func (c *ControlClient) SetTxPower(ctx context.Context, powerDbm int) error {
+	_, err := c.SetTxPowerDetailed(ctx, powerDbm)
 	return err
 }
 
 // SetTxPowerDetailed adjusts TX power and reports the value the hardware
 // actually applied. The old API returned success for a requested 20 dBm even
 // when the MT7628 PA clamped at 14 dBm.
-func (c *ControlClient) SetTxPowerDetailed(powerDbm int) (*TxPowerResult, error) {
-	params := map[string]interface{}{
-		"power_dbm": powerDbm,
-	}
-	resp, err := c.SendCommand("SET_TX_POWER", params)
+func (c *ControlClient) SetTxPowerDetailed(ctx context.Context, powerDbm int) (*TxPowerResult, error) {
+	p := int32(powerDbm)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_SetTxPower{SetTxPower: &protocolv1.SetTxPowerParams{PowerDbm: &p}},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -80,8 +83,10 @@ func (c *ControlClient) SetTxPowerDetailed(powerDbm int) (*TxPowerResult, error)
 }
 
 // RestoreNormal exits monitor mode and restores standard managed Wi-Fi
-func (c *ControlClient) RestoreNormal() error {
-	resp, err := c.SendCommand("RESTORE_NORMAL", nil)
+func (c *ControlClient) RestoreNormal(ctx context.Context) error {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_RestoreNormal{RestoreNormal: &protocolv1.RestoreNormalParams{}},
+	})
 	if err != nil {
 		return err
 	}
@@ -95,8 +100,8 @@ func (c *ControlClient) RestoreNormal() error {
 }
 
 // SetMAC updates the monitor MAC address (or randomizes if empty).
-func (c *ControlClient) SetMAC(mac string) (string, error) {
-	res, err := c.SetMACDetailed(mac)
+func (c *ControlClient) SetMAC(ctx context.Context, mac string) (string, error) {
+	res, err := c.SetMACDetailed(ctx, mac)
 	if err != nil {
 		return "", err
 	}
@@ -105,12 +110,15 @@ func (c *ControlClient) SetMAC(mac string) (string, error) {
 
 // SetMACDetailed updates the MAC and reports what the driver kept plus
 // whether the change was persisted to UCI.
-func (c *ControlClient) SetMACDetailed(mac string) (*MACResult, error) {
-	params := map[string]interface{}{}
+func (c *ControlClient) SetMACDetailed(ctx context.Context, mac string) (*MACResult, error) {
+	params := &protocolv1.SetMacParams{}
 	if mac != "" {
-		params["mac"] = mac
+		m := mac
+		params.Mac = &m
 	}
-	resp, err := c.SendCommand("SET_MAC", params)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_SetMac{SetMac: params},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -129,12 +137,18 @@ func (c *ControlClient) SetMACDetailed(mac string) (*MACResult, error) {
 }
 
 // StartHop commands the drone to autonomously hop across channels with dwellMs
-func (c *ControlClient) StartHop(channels []int, dwellMs int) error {
-	params := map[string]interface{}{
-		"channels": channels,
-		"dwell_ms": dwellMs,
+func (c *ControlClient) StartHop(ctx context.Context, channels []int, dwellMs int) error {
+	list := make([]int32, len(channels))
+	for i, ch := range channels {
+		list[i] = int32(ch)
 	}
-	resp, err := c.SendCommand("HOP_START", params)
+	dwell := int32(dwellMs)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_HopStart{HopStart: &protocolv1.HopStartParams{
+			Channels: list,
+			DwellMs:  &dwell,
+		}},
+	})
 	if err != nil {
 		return err
 	}
@@ -148,8 +162,10 @@ func (c *ControlClient) StartHop(channels []int, dwellMs int) error {
 }
 
 // StopHop commands the drone to stop autonomous channel hopping
-func (c *ControlClient) StopHop() error {
-	resp, err := c.SendCommand("HOP_STOP", nil)
+func (c *ControlClient) StopHop(ctx context.Context) error {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_HopStop{HopStop: &protocolv1.HopStopParams{}},
+	})
 	if err != nil {
 		return err
 	}

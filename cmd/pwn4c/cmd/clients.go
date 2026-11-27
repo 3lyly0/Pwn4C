@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -75,7 +76,7 @@ START_MONITOR, so stopping the radio does not lose what was seen.`,
 		client := connectOrExit(target)
 		defer client.Close()
 
-		status, err := client.GetStatus()
+		status, err := client.GetStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to query drone status: %v\n", err)
 			os.Exit(1)
@@ -93,14 +94,14 @@ START_MONITOR, so stopping the radio does not lose what was seen.`,
 		weStarted := false
 		if !status.MonitorActive {
 			fmt.Printf("[+] Activating monitor mode on channel %d...\n", channel)
-			if err := client.StartMonitor(channel); err != nil {
+			if err := client.StartMonitor(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 				os.Exit(1)
 			}
 			weStarted = true
 		} else if status.Channel != channel && channelExplicit {
 			fmt.Printf("[+] Switching channel from %d to %d...\n", status.Channel, channel)
-			if err := client.SetChannel(channel); err != nil {
+			if err := client.SetChannel(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to switch channel: %v\n", err)
 				os.Exit(1)
 			}
@@ -108,7 +109,7 @@ START_MONITOR, so stopping the radio does not lose what was seen.`,
 
 		// A BSSID filter left behind by an earlier listen session would hide
 		// every other station. Clear it: the inventory wants everything.
-		if err := client.SetFilter(false, ""); err != nil {
+		if err := client.SetFilter(context.Background(), false, ""); err != nil {
 			fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
 		}
 
@@ -122,7 +123,7 @@ START_MONITOR, so stopping the radio does not lose what was seen.`,
 			watchClients(client, channel)
 			if weStarted {
 				fmt.Println("[*] Stopping monitor mode...")
-				if err := client.StopMonitor(); err != nil {
+				if err := client.StopMonitor(context.Background()); err != nil {
 					fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 				}
 			}
@@ -134,7 +135,7 @@ START_MONITOR, so stopping the radio does not lose what was seen.`,
 
 		if weStarted {
 			fmt.Println("[*] Stopping monitor mode...")
-			if err := client.StopMonitor(); err != nil {
+			if err := client.StopMonitor(context.Background()); err != nil {
 				fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 			}
 		}

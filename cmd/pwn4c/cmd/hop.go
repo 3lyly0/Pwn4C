@@ -80,7 +80,7 @@ var hopCmd = &cobra.Command{
 		defer client.Close()
 
 		// Ensure monitor mode
-		status, err := client.GetStatus()
+		status, err := client.GetStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to query status: %v\n", err)
 			os.Exit(1)
@@ -88,14 +88,14 @@ var hopCmd = &cobra.Command{
 
 		if !status.MonitorActive {
 			fmt.Println("[+] Activating monitor mode...")
-			if err := client.StartMonitor(channels[0]); err != nil {
+			if err := client.StartMonitor(context.Background(), channels[0]); err != nil {
 				fmt.Printf("[!] Failed to activate monitor mode: %v\n", err)
 				os.Exit(1)
 			}
 		}
 
 		fmt.Printf("[+] Starting autonomous drone-side channel hopper across %v (Dwell: %dms)...\n", channels, hopDwellMs)
-		if err := client.StartHop(channels, hopDwellMs); err != nil {
+		if err := client.StartHop(context.Background(), channels, hopDwellMs); err != nil {
 			fmt.Printf("[!] Drone rejected HOP_START: %v\n", err)
 			os.Exit(1)
 		}
@@ -106,7 +106,7 @@ var hopCmd = &cobra.Command{
 
 		<-sigCh
 		fmt.Println("\n[*] Stopping autonomous channel hopping...")
-		_ = client.StopHop()
+		_ = client.StopHop(context.Background())
 		fmt.Println("[+] Channel hopper stopped.")
 	},
 }

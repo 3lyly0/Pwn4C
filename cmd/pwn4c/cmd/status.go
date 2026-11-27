@@ -47,7 +47,7 @@ var statusCmd = &cobra.Command{
 		}
 		defer client.Close()
 
-		st, err := client.GetStatus()
+		st, err := client.GetStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to retrieve status: %v\n", err)
 			os.Exit(1)

@@ -1,6 +1,7 @@
 package console
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"strconv"
@@ -110,24 +111,24 @@ func (s *shellState) doListen(deauth bool) {
 			return
 		}
 
-		st, err := s.client.GetStatus()
+		st, err := s.client.GetStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] %v\n", err)
 			return
 		}
 		if !st.MonitorActive {
-			if err := s.client.StartMonitor(channel); err != nil {
+			if err := s.client.StartMonitor(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 				return
 			}
 		} else if st.Channel != channel {
-			if err := s.client.SetChannel(channel); err != nil {
+			if err := s.client.SetChannel(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to switch channel: %v\n", err)
 				return
 			}
 		}
 
-		if err := s.client.SetFilter(false, bssid); err != nil {
+		if err := s.client.SetFilter(context.Background(), false, bssid); err != nil {
 			fmt.Printf("[!] Warning: BPF filter failed: %v\n", err)
 		}
 
@@ -163,7 +164,7 @@ func (s *shellState) doListen(deauth bool) {
 
 		fmt.Println("\n[*] Stopping capture...")
 		receiver.Close()
-		_ = s.client.SetFilter(false, "")
+		_ = s.client.SetFilter(context.Background(), false, "")
 		s.stopMonitorQuietly()
 		fmt.Printf("[+] Capture saved: %s\n", outPath)
 		reportCapture(frames.Load())
@@ -178,16 +179,16 @@ func (s *shellState) doListen(deauth bool) {
 		fmt.Printf(" (BSSID filter %s)", bssid)
 	}
 	fmt.Println()
-	if err := s.client.StartMonitor(channel); err != nil {
+	if err := s.client.StartMonitor(context.Background(), channel); err != nil {
 		receiver.Close()
 		fmt.Printf("[!] Failed to start monitor: %v\n", err)
 		return
 	}
 	if bssid != "" {
-		if err := s.client.SetFilter(false, bssid); err != nil {
+		if err := s.client.SetFilter(context.Background(), false, bssid); err != nil {
 			fmt.Printf("[!] Warning: BPF filter failed: %v\n", err)
 		}
-	} else if err := s.client.SetFilter(false, ""); err != nil {
+	} else if err := s.client.SetFilter(context.Background(), false, ""); err != nil {
 		fmt.Printf("[!] Warning: failed to clear inherited BPF filter: %v\n", err)
 	}
 	fmt.Printf("    Capturing %s -> %s\n", label, outPath)
@@ -197,7 +198,7 @@ func (s *shellState) doListen(deauth bool) {
 
 	fmt.Println("\n[*] Stopping capture...")
 	receiver.Close()
-	_ = s.client.SetFilter(false, "")
+	_ = s.client.SetFilter(context.Background(), false, "")
 	s.stopMonitorQuietly()
 	fmt.Printf("[+] Capture saved: %s\n", outPath)
 	reportCapture(frames.Load())
@@ -261,7 +262,7 @@ func (s *shellState) doHarvest() {
 		outPath = "hs.hc22000"
 	}
 
-	st, err := s.client.GetStatus()
+	st, err := s.client.GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -270,14 +271,14 @@ func (s *shellState) doHarvest() {
 	weStarted := false
 	switch {
 	case !st.MonitorActive:
-		if err := s.client.StartMonitor(channel); err != nil {
+		if err := s.client.StartMonitor(context.Background(), channel); err != nil {
 			fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 			return
 		}
 		weStarted = true
 	default:
 		if st.Channel != channel {
-			if err := s.client.SetChannel(channel); err != nil {
+			if err := s.client.SetChannel(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to switch channel: %v\n", err)
 				return
 			}
@@ -292,7 +293,7 @@ func (s *shellState) doHarvest() {
 	// A BSSID filter from an earlier listen session survives a monitor restart
 	// inside the daemon. Clear it so beacons from every AP are seen: the ESSID
 	// is required to build the hashcat line.
-	if err := s.client.SetFilter(false, ""); err != nil {
+	if err := s.client.SetFilter(context.Background(), false, ""); err != nil {
 		fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
 	}
 
@@ -359,7 +360,7 @@ func (s *shellState) doClients() {
 		}
 	}
 
-	st, err := s.client.GetStatus()
+	st, err := s.client.GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -367,13 +368,13 @@ func (s *shellState) doClients() {
 
 	weStarted := false
 	if !st.MonitorActive {
-		if err := s.client.StartMonitor(channel); err != nil {
+		if err := s.client.StartMonitor(context.Background(), channel); err != nil {
 			fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 			return
 		}
 		weStarted = true
 	} else if st.Channel != channel {
-		if err := s.client.SetChannel(channel); err != nil {
+		if err := s.client.SetChannel(context.Background(), channel); err != nil {
 			fmt.Printf("[!] Failed to switch channel: %v\n", err)
 			return
 		}
@@ -381,7 +382,7 @@ func (s *shellState) doClients() {
 
 	// A BSSID filter from an earlier listen session would hide every other
 	// station; the inventory wants the whole channel.
-	if err := s.client.SetFilter(false, ""); err != nil {
+	if err := s.client.SetFilter(context.Background(), false, ""); err != nil {
 		fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
 	}
 

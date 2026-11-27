@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -236,7 +237,7 @@ func validateFloodFlags(channel, count, intervalMs, duration int, rate float64) 
 // runFloodCommand puts the radio on the target channel, runs the flood, and
 // restores the radio only when it started the monitor session itself.
 func runFloodCommand(client *drone.ControlClient, o floodOptions) {
-	status, err := client.GetStatus()
+	status, err := client.GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] Failed to query drone status: %v\n", err)
 		os.Exit(1)
@@ -245,14 +246,14 @@ func runFloodCommand(client *drone.ControlClient, o floodOptions) {
 	weStarted := false
 	if !status.MonitorActive {
 		fmt.Printf("[+] Activating monitor mode on channel %d...\n", o.channel)
-		if err := client.StartMonitor(o.channel); err != nil {
+		if err := client.StartMonitor(context.Background(), o.channel); err != nil {
 			fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 			os.Exit(1)
 		}
 		weStarted = true
 	} else if status.Channel != o.channel {
 		fmt.Printf("[+] Switching channel from %d to %d...\n", status.Channel, o.channel)
-		if err := client.SetChannel(o.channel); err != nil {
+		if err := client.SetChannel(context.Background(), o.channel); err != nil {
 			fmt.Printf("[!] Failed to switch channel: %v\n", err)
 			os.Exit(1)
 		}
@@ -261,7 +262,7 @@ func runFloodCommand(client *drone.ControlClient, o floodOptions) {
 	// A BSSID filter left behind by an earlier listen session would not stop
 	// injection, but it would hide the capture — and a flood is often run with
 	// a capture alongside it.
-	if err := client.SetFilter(false, ""); err != nil {
+	if err := client.SetFilter(context.Background(), false, ""); err != nil {
 		fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
 	}
 
@@ -269,7 +270,7 @@ func runFloodCommand(client *drone.ControlClient, o floodOptions) {
 
 	if weStarted {
 		fmt.Println("[*] Stopping monitor mode...")
-		if err := client.StopMonitor(); err != nil {
+		if err := client.StopMonitor(context.Background()); err != nil {
 			fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 		}
 	}

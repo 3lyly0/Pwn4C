@@ -94,7 +94,7 @@ Use -o - to stream raw PCAP bytes to stdout for live Wireshark analysis:
 		// With --seconds the daemon itself enforces the deadline: a dropped
 		// TCP session must not leave the radio capturing forever.
 		persist := monitorPersist || monitorSeconds > 0
-		if err := client.StartMonitorOpts(monitorChannel, persist, monitorSeconds); err != nil {
+		if err := client.StartMonitorOpts(context.Background(), monitorChannel, persist, monitorSeconds); err != nil {
 			fmt.Fprintf(logOut, "[!] Drone rejected START_MONITOR: %v\n", err)
 			os.Exit(1)
 		}
@@ -102,10 +102,10 @@ Use -o - to stream raw PCAP bytes to stdout for live Wireshark analysis:
 		if monitorMgmtOnly || monitorFilterBSSID != "" {
 			fmt.Fprintf(logOut, "[+] Attaching kernel BPF frame filter (mgmt_only=%v, bssid=%s)...\n",
 				monitorMgmtOnly, monitorFilterBSSID)
-			if err := client.SetFilter(monitorMgmtOnly, monitorFilterBSSID); err != nil {
+			if err := client.SetFilter(context.Background(), monitorMgmtOnly, monitorFilterBSSID); err != nil {
 				fmt.Fprintf(logOut, "[!] Warning: failed to attach BPF filter: %v\n", err)
 			}
-		} else if err := client.SetFilter(false, ""); err != nil {
+		} else if err := client.SetFilter(context.Background(), false, ""); err != nil {
 			// The daemon keeps filter state across sessions; clear it so a
 			// previous --filter-bssid run does not silently narrow this one.
 			fmt.Fprintf(logOut, "[!] Warning: failed to clear inherited BPF filter: %v\n", err)
@@ -118,7 +118,7 @@ Use -o - to stream raw PCAP bytes to stdout for live Wireshark analysis:
 			channels, err := parseChannelList(monitorHopChannels)
 			if err != nil {
 				fmt.Fprintf(logOut, "[!] %v\n", err)
-				_ = client.StopMonitor()
+				_ = client.StopMonitor(context.Background())
 				os.Exit(1)
 			}
 			hopList = channels
@@ -127,7 +127,7 @@ Use -o - to stream raw PCAP bytes to stdout for live Wireshark analysis:
 			}
 			fmt.Fprintf(logOut, "[+] Starting autonomous channel hop across %v (dwell %dms)...\n",
 				hopList, monitorHopDwell)
-			if err := client.StartHop(hopList, monitorHopDwell); err != nil {
+			if err := client.StartHop(context.Background(), hopList, monitorHopDwell); err != nil {
 				fmt.Fprintf(logOut, "[!] Warning: failed to start channel hopping: %v\n", err)
 				hopList = nil
 			}
@@ -152,7 +152,7 @@ Use -o - to stream raw PCAP bytes to stdout for live Wireshark analysis:
 		fmt.Fprintln(logOut, "\n[*] Stopping monitor session...")
 
 		if len(hopList) > 0 {
-			_ = client.StopHop()
+			_ = client.StopHop(context.Background())
 		}
 		stopMonitorIfActive(client)
 		_ = receiver.Close()
@@ -165,7 +165,7 @@ Use -o - to stream raw PCAP bytes to stdout for live Wireshark analysis:
 // capture ran with --seconds the daemon's own TTL may already have restored the
 // radio before the CLI gets here.
 func stopMonitorIfActive(client *drone.ControlClient) {
-	err := client.StopMonitor()
+	err := client.StopMonitor(context.Background())
 	if err != nil && !strings.Contains(err.Error(), "NOT_MONITORING") {
 		fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 	}

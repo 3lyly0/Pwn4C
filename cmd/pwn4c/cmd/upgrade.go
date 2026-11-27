@@ -146,7 +146,7 @@ func droneStatusQuick(target string) (*drone.StatusData, error) {
 		return nil, err
 	}
 	defer client.Close()
-	return client.GetStatus()
+	return client.GetStatus(context.Background())
 }
 
 func init() {

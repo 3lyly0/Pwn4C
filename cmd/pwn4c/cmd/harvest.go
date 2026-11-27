@@ -91,7 +91,7 @@ because hashcat 22000 requires the ESSID.`,
 		}
 		defer client.Close()
 
-		status, err := client.GetStatus()
+		status, err := client.GetStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to query drone status: %v\n", err)
 			os.Exit(1)
@@ -100,14 +100,14 @@ because hashcat 22000 requires the ESSID.`,
 		weStartedMonitor := false
 		if !status.MonitorActive {
 			fmt.Printf("[+] Activating monitor mode on channel %d...\n", harvestChannel)
-			if err := client.StartMonitor(harvestChannel); err != nil {
+			if err := client.StartMonitor(context.Background(), harvestChannel); err != nil {
 				fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 				os.Exit(1)
 			}
 			weStartedMonitor = true
 		} else if status.Channel != harvestChannel {
 			fmt.Printf("[+] Switching channel from %d to %d...\n", status.Channel, harvestChannel)
-			if err := client.SetChannel(harvestChannel); err != nil {
+			if err := client.SetChannel(context.Background(), harvestChannel); err != nil {
 				fmt.Printf("[!] Failed to switch channel: %v\n", err)
 				os.Exit(1)
 			}
@@ -125,7 +125,7 @@ because hashcat 22000 requires the ESSID.`,
 		// A BSSID filter from an earlier listen session survives a monitor
 		// restart inside the daemon. Clear it so beacons from every AP are seen:
 		// the ESSID is required to build the hashcat line.
-		if err := client.SetFilter(false, ""); err != nil {
+		if err := client.SetFilter(context.Background(), false, ""); err != nil {
 			fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
 		}
 
@@ -308,7 +308,7 @@ func stopHarvestMonitor(client *drone.ControlClient, weStarted bool) {
 		return
 	}
 	fmt.Println("[*] Stopping monitor mode...")
-	if err := client.StopMonitor(); err != nil {
+	if err := client.StopMonitor(context.Background()); err != nil {
 		fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 	}
 }

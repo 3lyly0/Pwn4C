@@ -143,7 +143,7 @@ you deliberately want a broadcast burst.`,
 		defer client.Close()
 
 		// 3. Ensure Monitor mode is active on the correct channel
-		status, err := client.GetStatus()
+		status, err := client.GetStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to query drone status: %v\n", err)
 			os.Exit(1)
@@ -152,14 +152,14 @@ you deliberately want a broadcast burst.`,
 		weStartedMonitor := false
 		if !status.MonitorActive {
 			fmt.Printf("[+] Activating monitor mode on channel %d...\n", deauthChannel)
-			if err := client.StartMonitor(deauthChannel); err != nil {
+			if err := client.StartMonitor(context.Background(), deauthChannel); err != nil {
 				fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 				os.Exit(1)
 			}
 			weStartedMonitor = true
 		} else if status.Channel != deauthChannel {
 			fmt.Printf("[+] Switching channel from %d to %d...\n", status.Channel, deauthChannel)
-			if err := client.SetChannel(deauthChannel); err != nil {
+			if err := client.SetChannel(context.Background(), deauthChannel); err != nil {
 				fmt.Printf("[!] Failed to switch channel: %v\n", err)
 				os.Exit(1)
 			}
@@ -217,7 +217,7 @@ func runPlainDeauth(client *drone.ControlClient, frameHex string, weStartedMonit
 	reportTxDelta(client, txBefore, txBeforeOK, res.Sent+res.Pending)
 
 	if weStartedMonitor {
-		if err := client.StopMonitor(); err != nil {
+		if err := client.StopMonitor(context.Background()); err != nil {
 			fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 		}
 	}
@@ -270,7 +270,7 @@ func isGroupMAC(mac string) bool {
 // boolean is false when telemetry is unavailable or the firmware predates the
 // counter, so callers can fall back to a neutral message.
 func readInjectFrames(client *drone.ControlClient) (uint64, bool) {
-	st, err := client.GetStatus()
+	st, err := client.GetStatus(context.Background())
 	if err != nil || st.InjectFrames == nil {
 		return 0, false
 	}
@@ -297,7 +297,7 @@ func reportTxDelta(client *drone.ControlClient, before uint64, beforeOK bool, ex
 func waitForTxDrain(client *drone.ControlClient, maxWait time.Duration) error {
 	deadline := time.Now().Add(maxWait)
 	for {
-		st, err := client.GetStatus()
+		st, err := client.GetStatus(context.Background())
 		if err != nil {
 			return err
 		}

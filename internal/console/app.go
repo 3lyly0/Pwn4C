@@ -2,6 +2,7 @@ package console
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -121,7 +122,7 @@ func (s *shellState) dispatch(line string) bool {
 // mode on would keep the single radio unavailable for 'connect'/'wifi', and a
 // stale capture vif makes netifd create phy0-ap1 on the next restart.
 func (s *shellState) stopMonitorQuietly() {
-	if err := s.client.StopMonitor(); err != nil {
+	if err := s.client.StopMonitor(context.Background()); err != nil {
 		fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 	}
 }

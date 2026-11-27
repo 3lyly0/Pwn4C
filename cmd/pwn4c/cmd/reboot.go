@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -45,7 +46,7 @@ immediately after sending the request.`,
 		}
 
 		client := connectOrExit(target)
-		err := client.Reboot()
+		err := client.Reboot(context.Background())
 		client.Close()
 		if err != nil {
 			fmt.Printf("[!] Reboot failed: %v\n", err)

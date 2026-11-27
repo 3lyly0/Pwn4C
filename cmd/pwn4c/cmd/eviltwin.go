@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/signal"
@@ -142,7 +143,7 @@ func validateEvilTwinFlags() error {
 // watches it, and tears both down on the way out. It returns every handshake
 // it saw, even when a later step failed.
 func runEvilTwinSession(client *drone.ControlClient, o evilTwinOptions) ([]drone.Handshake, error) {
-	status, err := client.GetStatus()
+	status, err := client.GetStatus(context.Background())
 	if err != nil {
 		return nil, fmt.Errorf("failed to query drone status: %w", err)
 	}
@@ -150,7 +151,7 @@ func runEvilTwinSession(client *drone.ControlClient, o evilTwinOptions) ([]drone
 	weStarted := false
 	if !o.noMonitor && !status.MonitorActive {
 		fmt.Printf("[+] Activating monitor mode on channel %d...\n", o.channel)
-		if err := client.StartMonitor(o.channel); err != nil {
+		if err := client.StartMonitor(context.Background(), o.channel); err != nil {
 			return nil, fmt.Errorf("failed to enter monitor mode: %w", err)
 		}
 		weStarted = true
@@ -158,7 +159,7 @@ func runEvilTwinSession(client *drone.ControlClient, o evilTwinOptions) ([]drone
 		status.Channel = o.channel
 	} else if status.MonitorActive && status.Channel != o.channel {
 		fmt.Printf("[+] Switching channel from %d to %d...\n", status.Channel, o.channel)
-		if err := client.SetChannel(o.channel); err != nil {
+		if err := client.SetChannel(context.Background(), o.channel); err != nil {
 			return nil, fmt.Errorf("failed to switch channel: %w", err)
 		}
 	}
@@ -166,7 +167,7 @@ func runEvilTwinSession(client *drone.ControlClient, o evilTwinOptions) ([]drone
 	// A BSSID filter left behind by an earlier listen would hide the very
 	// clients the twin is waiting for.
 	if status.MonitorActive {
-		if err := client.SetFilter(false, ""); err != nil {
+		if err := client.SetFilter(context.Background(), false, ""); err != nil {
 			fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
 		}
 	}
@@ -315,7 +316,7 @@ func kickEvilTwinClients(client *drone.ControlClient, o evilTwinOptions) {
 
 func stopEvilTwinMonitor(client *drone.ControlClient) {
 	fmt.Println("[*] Stopping monitor mode...")
-	if err := client.StopMonitor(); err != nil {
+	if err := client.StopMonitor(context.Background()); err != nil {
 		fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 	}
 }

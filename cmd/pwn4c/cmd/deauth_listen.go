@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/signal"
@@ -48,7 +49,7 @@ func runDeauthWithListen(client *drone.ControlClient, frameHex string) {
 	if deauthFilterBSSID != "" || deauthMgmtOnly {
 		fmt.Printf("[+] Attaching kernel BPF filter (mgmt_only=%v, bssid=%s)...\n",
 			deauthMgmtOnly, deauthFilterBSSID)
-		if err := client.SetFilter(deauthMgmtOnly, deauthFilterBSSID); err != nil {
+		if err := client.SetFilter(context.Background(), deauthMgmtOnly, deauthFilterBSSID); err != nil {
 			fmt.Printf("[!] Warning: failed to attach BPF filter: %v\n", err)
 		} else {
 			filterApplied = true
@@ -56,7 +57,7 @@ func runDeauthWithListen(client *drone.ControlClient, frameHex string) {
 	} else {
 		// Start from a known state: a filter left behind by an earlier
 		// session would silently narrow this capture.
-		if err := client.SetFilter(false, ""); err != nil {
+		if err := client.SetFilter(context.Background(), false, ""); err != nil {
 			fmt.Printf("[!] Warning: failed to clear inherited BPF filter: %v\n", err)
 		}
 		fmt.Printf("    Tip: add --filter-bssid %s to keep the PCAP small.\n", deauthBSSID)
@@ -73,7 +74,7 @@ func runDeauthWithListen(client *drone.ControlClient, frameHex string) {
 	if err != nil {
 		fmt.Printf("[!] Injection failed: %v\n", err)
 		if filterApplied {
-			_ = client.SetFilter(false, "")
+			_ = client.SetFilter(context.Background(), false, "")
 		}
 		os.Exit(1)
 	}
@@ -106,7 +107,7 @@ func runDeauthWithListen(client *drone.ControlClient, frameHex string) {
 
 	fmt.Println("\n[*] Stopping capture session...")
 	if filterApplied {
-		if err := client.SetFilter(false, ""); err != nil {
+		if err := client.SetFilter(context.Background(), false, ""); err != nil {
 			fmt.Printf("[!] Warning: failed to clear BPF filter: %v\n", err)
 		}
 	}

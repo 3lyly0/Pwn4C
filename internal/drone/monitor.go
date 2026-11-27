@@ -1,29 +1,35 @@
 package drone
 
 import (
+	"context"
 	"fmt"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // StartMonitor commands the drone to begin 802.11 monitor mode on channel.
-func (c *ControlClient) StartMonitor(channel int) error {
-	return c.StartMonitorOpts(channel, false, 0)
+func (c *ControlClient) StartMonitor(ctx context.Context, channel int) error {
+	return c.StartMonitorOpts(ctx, channel, false, 0)
 }
 
 // StartMonitorOpts starts monitor mode with an optional lifetime. When persist
 // is true the radio keeps capturing after this client disconnects; ttlSec > 0
 // guarantees the daemon restores the radio even if nobody reconnects.
-func (c *ControlClient) StartMonitorOpts(channel int, persist bool, ttlSec int) error {
-	params := map[string]interface{}{
-		"channel": channel,
-	}
+func (c *ControlClient) StartMonitorOpts(ctx context.Context, channel int, persist bool, ttlSec int) error {
+	ch := int32(channel)
+	params := &protocolv1.StartMonitorParams{Channel: &ch}
 	if persist {
-		params["persist"] = true
+		t := true
+		params.Persist = &t
 	}
 	if ttlSec > 0 {
-		params["ttl_sec"] = ttlSec
+		ttl := int32(ttlSec)
+		params.TtlSec = &ttl
 	}
-	resp, err := c.SendCommand("START_MONITOR", params)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_StartMonitor{StartMonitor: params},
+	})
 	if err != nil {
 		return err
 	}
@@ -37,8 +43,10 @@ func (c *ControlClient) StartMonitorOpts(channel int, persist bool, ttlSec int) 
 }
 
 // StopMonitor commands the drone to stop monitor mode
-func (c *ControlClient) StopMonitor() error {
-	resp, err := c.SendCommand("STOP_MONITOR", nil)
+func (c *ControlClient) StopMonitor(ctx context.Context) error {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_StopMonitor{StopMonitor: &protocolv1.StopMonitorParams{}},
+	})
 	if err != nil {
 		return err
 	}
@@ -52,14 +60,15 @@ func (c *ControlClient) StopMonitor() error {
 }
 
 // SetFilter configures classic BPF frame filtering (mgmt_only and/or BSSID)
-func (c *ControlClient) SetFilter(mgmtOnly bool, bssid string) error {
-	params := map[string]interface{}{
-		"mgmt_only": mgmtOnly,
-	}
+func (c *ControlClient) SetFilter(ctx context.Context, mgmtOnly bool, bssid string) error {
+	params := &protocolv1.SetFilterParams{MgmtOnly: &mgmtOnly}
 	if bssid != "" {
-		params["bssid"] = bssid
+		b := bssid
+		params.Bssid = &b
 	}
-	resp, err := c.SendCommand("SET_FILTER", params)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_SetFilter{SetFilter: params},
+	})
 	if err != nil {
 		return err
 	}

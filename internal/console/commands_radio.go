@@ -1,6 +1,7 @@
 package console
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -8,7 +9,7 @@ import (
 )
 
 func (s *shellState) doStatus() {
-	st, err := s.client.GetStatus()
+	st, err := s.client.GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -89,7 +90,7 @@ func (s *shellState) doUse(arg string) {
 	fmt.Println("    Available actions: connect · listen · deauth · harvest")
 }
 func (s *shellState) doStop() {
-	st, err := s.client.GetStatus()
+	st, err := s.client.GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -98,8 +99,8 @@ func (s *shellState) doStop() {
 		fmt.Println("[-] Monitor mode is not active.")
 		return
 	}
-	_ = s.client.StopHop()
-	if err := s.client.StopMonitor(); err != nil {
+	_ = s.client.StopHop(context.Background())
+	if err := s.client.StopMonitor(context.Background()); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}
@@ -116,18 +117,18 @@ func (s *shellState) doHop(arg string) {
 		}
 		channels = parsed
 	}
-	st, err := s.client.GetStatus()
+	st, err := s.client.GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}
 	if !st.MonitorActive {
-		if err := s.client.StartMonitor(channels[0]); err != nil {
+		if err := s.client.StartMonitor(context.Background(), channels[0]); err != nil {
 			fmt.Printf("[!] Failed to start monitor: %v\n", err)
 			return
 		}
 	}
-	if err := s.client.StartHop(channels, 250); err != nil {
+	if err := s.client.StartHop(context.Background(), channels, 250); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}
@@ -151,7 +152,7 @@ func (s *shellState) doPower(arg string) {
 		fmt.Println("[!] Power must be 1-20.")
 		return
 	}
-	if err := s.client.SetTxPower(dbm); err != nil {
+	if err := s.client.SetTxPower(context.Background(), dbm); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}
@@ -162,7 +163,7 @@ func (s *shellState) doReboot() {
 	if !s.askYN("[*] Reboot the drone now?", false) {
 		return
 	}
-	if err := s.client.Reboot(); err != nil {
+	if err := s.client.Reboot(context.Background()); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}

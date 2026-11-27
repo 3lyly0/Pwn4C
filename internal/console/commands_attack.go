@@ -1,6 +1,7 @@
 package console
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"strconv"
@@ -100,7 +101,7 @@ func (s *shellState) doFlood() {
 		}
 	}
 
-	st, err := s.client.GetStatus()
+	st, err := s.client.GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -108,18 +109,18 @@ func (s *shellState) doFlood() {
 
 	weStarted := false
 	if !st.MonitorActive {
-		if err := s.client.StartMonitor(channel); err != nil {
+		if err := s.client.StartMonitor(context.Background(), channel); err != nil {
 			fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 			return
 		}
 		weStarted = true
 	} else if st.Channel != channel {
-		if err := s.client.SetChannel(channel); err != nil {
+		if err := s.client.SetChannel(context.Background(), channel); err != nil {
 			fmt.Printf("[!] Failed to switch channel: %v\n", err)
 			return
 		}
 	}
-	if err := s.client.SetFilter(false, ""); err != nil {
+	if err := s.client.SetFilter(context.Background(), false, ""); err != nil {
 		fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
 	}
 

@@ -51,7 +51,7 @@ var configCmd = &cobra.Command{
 
 		if configRestore {
 			fmt.Println("[+] Restoring managed AP/client Wi-Fi (RESTORE_NORMAL)...")
-			if err := client.RestoreNormal(); err != nil {
+			if err := client.RestoreNormal(context.Background()); err != nil {
 				fmt.Printf("[!] Restore failed: %v\n", err)
 				os.Exit(1)
 			}
@@ -61,7 +61,7 @@ var configCmd = &cobra.Command{
 
 		if configReboot {
 			fmt.Println("[+] Sending REBOOT command...")
-			if err := client.Reboot(); err != nil {
+			if err := client.Reboot(context.Background()); err != nil {
 				fmt.Printf("[!] Reboot command failed: %v\n", err)
 				os.Exit(1)
 			}
@@ -77,7 +77,7 @@ var configCmd = &cobra.Command{
 				requested = ""
 			}
 			fmt.Println("[+] Setting MAC address...")
-			res, err := client.SetMACDetailed(requested)
+			res, err := client.SetMACDetailed(context.Background(), requested)
 			if err != nil {
 				fmt.Printf("[!] Failed to set MAC: %v\n", err)
 				os.Exit(1)
@@ -93,7 +93,7 @@ var configCmd = &cobra.Command{
 
 		if cmd.Flags().Changed("power") {
 			fmt.Printf("[+] Setting TX power to %d dBm...\n", configPower)
-			res, err := client.SetTxPowerDetailed(configPower)
+			res, err := client.SetTxPowerDetailed(context.Background(), configPower)
 			if err != nil {
 				fmt.Printf("[!] Failed to set TX power: %v\n", err)
 				os.Exit(1)
