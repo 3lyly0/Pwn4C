@@ -16,7 +16,9 @@
 .PHONY: all mock cross test clean
 
 # ── Source files ──────────────────────────────────────────────────────────── #
-SRCS := main.c util.c json_parse.c radio.c capture.c stream.c \
+SRCS := main.c util.c json_parse.c \
+        radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
+        capture.c stream.c \
         discovery.c control.c mock.c wifi_scan.c wifi_sta.c beacon_parse.c \
         eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c \
         ops/hop.c ops/deadman.c
@@ -34,7 +36,7 @@ OBJS := $(SRCS:.c=.o)
 # VERSION: embedded as DAEMON_VERSION (default: git describe; CI passes tag).
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMON_CFLAGS := -std=c99 -Wall -Wextra -Werror -Os \
-                 -ffunction-sections -fdata-sections -I. \
+                 -ffunction-sections -fdata-sections -I. -Iinclude \
                  -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L \
                  -DDAEMON_VERSION=\"$(VERSION)\"
 
@@ -88,6 +90,8 @@ TEST_SRCS := tests/test_json.c tests/test_stream_hdr.c \
              tests/test_rogue_ap.c
 TEST_BIN  := tests/run_tests
 
+HOP_TEST_BIN := tests/run_hop_tests
+
 test: $(TEST_BIN) $(HOP_TEST_BIN)
 	@echo "[test] running unit tests..."
 	./$(TEST_BIN)
@@ -99,11 +103,13 @@ $(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c capture.c beacon
 		$(TEST_SRCS) tests/run_tests.c json_parse.c util.c capture.c beacon_parse.c eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c
 	@echo "[test] built: $@"
 
-HOP_TEST_BIN := tests/run_hop_tests
-
-$(HOP_TEST_BIN): tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c radio.c util.c pwn4cd.h
+$(HOP_TEST_BIN): tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c \
+		radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
+		util.c pwn4cd.h include/pwn4cd/radio.h
 	$(CC_NATIVE) $(CFLAGS_NATIVE) $(LDFLAGS_NATIVE) -I. -o $@ \
-		tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c radio.c util.c
+		tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c \
+		radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
+		util.c
 
 # ── Clean ─────────────────────────────────────────────────────────────────── #
 clean:
