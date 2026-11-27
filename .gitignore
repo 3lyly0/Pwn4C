@@ -45,7 +45,7 @@ __pycache__/
 /tools/*.py
 
 # C build artifacts (daemon)
-/daemon/*.o
+/daemon/**/*.o
 /daemon/pwn4cd
 /daemon/pwn4cd-mips
 /daemon/tests/run_tests
