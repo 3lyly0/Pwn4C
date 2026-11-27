@@ -334,6 +334,10 @@ const char *radio_sta_netdev(daemon_t *d);
 /* Re-apply MAC/TX power persisted in UCI after a reboot or wifi reload. */
 int     radio_apply_persisted(daemon_t *d);
 
+/* ops/hop.c */
+int hop_timeout_ms(const daemon_t *d, int64_t now_ms);
+int hop_on_tick(daemon_t *d);
+
 /* capture.c */
 int     capture_open(daemon_t *d);
 void    capture_close(daemon_t *d);

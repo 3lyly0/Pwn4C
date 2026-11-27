@@ -18,7 +18,8 @@
 # ── Source files ──────────────────────────────────────────────────────────── #
 SRCS := main.c util.c json_parse.c radio.c capture.c stream.c \
         discovery.c control.c mock.c wifi_scan.c wifi_sta.c beacon_parse.c \
-        eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c
+        eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c \
+        ops/hop.c
 
 OBJS := $(SRCS:.c=.o)
 
@@ -33,7 +34,7 @@ OBJS := $(SRCS:.c=.o)
 # VERSION: embedded as DAEMON_VERSION (default: git describe; CI passes tag).
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMON_CFLAGS := -std=c99 -Wall -Wextra -Werror -Os \
-                 -ffunction-sections -fdata-sections \
+                 -ffunction-sections -fdata-sections -I. \
                  -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L \
                  -DDAEMON_VERSION=\"$(VERSION)\"
 
@@ -97,7 +98,13 @@ $(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c capture.c beacon
 		$(TEST_SRCS) tests/run_tests.c json_parse.c util.c capture.c beacon_parse.c eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c
 	@echo "[test] built: $@"
 
+HOP_TEST_BIN := tests/run_hop_tests
+
+$(HOP_TEST_BIN): tests/test_hop_deadman.c ops/hop.c radio.c util.c pwn4cd.h
+	$(CC_NATIVE) $(CFLAGS_NATIVE) $(LDFLAGS_NATIVE) -I. -o $@ \
+		tests/test_hop_deadman.c ops/hop.c radio.c util.c
+
 # ── Clean ─────────────────────────────────────────────────────────────────── #
 clean:
-	rm -f $(OBJS) pwn4cd pwn4cd-mips $(TEST_BIN)
+	rm -f $(OBJS) pwn4cd pwn4cd-mips $(TEST_BIN) $(HOP_TEST_BIN)
 	@echo "[clean] done"

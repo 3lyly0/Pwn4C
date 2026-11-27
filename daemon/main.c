@@ -253,50 +253,38 @@ int main(int argc, char *argv[])
             if (g_daemon.tx_fd > maxfd) { maxfd = g_daemon.tx_fd; }
         }
 
-        /* Timeout: 10ms while monitoring; 1s if dead-man timer active;
-         * block indefinitely when completely idle. */
-        tv.tv_sec  = 0;
-        tv.tv_usec = 10000;  /* 10ms */
-        if (!monitoring && !g_daemon.hop_enabled && g_daemon.idle_timeout_sec > 0) {
-            tv.tv_sec  = 1;
-            tv.tv_usec = 0;
-        }
-
-        if (g_daemon.hop_enabled && g_daemon.hop_channel_count > 0) {
-            int64_t now_ms = util_monotonic_ms();
-            int64_t diff_ms = g_daemon.next_hop_ms - now_ms;
-            if (diff_ms <= 0) {
-                g_daemon.hop_index = (g_daemon.hop_index + 1) % g_daemon.hop_channel_count;
-                int nxt_chan = g_daemon.hop_channels[g_daemon.hop_index];
-                (void)radio_set_channel(&g_daemon, nxt_chan);
-                g_daemon.next_hop_ms = now_ms + (int64_t)g_daemon.hop_interval_ms;
-                diff_ms = g_daemon.hop_interval_ms;
-            }
-            long hop_usec = (long)(diff_ms * 1000LL);
-            if (hop_usec > 0 && hop_usec < tv.tv_usec) {
-                tv.tv_usec = hop_usec;
-            }
-        }
-        /* §3.5.7: wake up in time for the next paced injection frame */
-        if (monitoring && g_daemon.tx_q.count > 0
-         && g_daemon.tx_q.interval_ms > 0) {
-            int64_t now_ms = util_monotonic_ms();
-            int64_t diff_ms = g_daemon.tx_q.next_tx_ms - now_ms;
-            long    tx_usec;
-
-            if (diff_ms < 1) { diff_ms = 1; }
-            tx_usec = (long)(diff_ms * 1000LL);
-            if (tx_usec < tv.tv_usec) {
-                tv.tv_usec = tx_usec;
-            }
-        }
         {
-            struct timeval *tvp = (monitoring || g_daemon.hop_enabled || g_daemon.idle_timeout_sec > 0)
-                                ? &tv : NULL;
+            int budget_ms = -1;
+            int64_t now_ms = util_monotonic_ms();
+
+            if (monitoring || g_daemon.hop_enabled) {
+                budget_ms = 10;
+            }
+            if (g_daemon.idle_timeout_sec > 0 || g_daemon.monitor_deadline_ms > 0) {
+                if (budget_ms < 0 || budget_ms > 1000) { budget_ms = 1000; }
+            }
+            if (g_daemon.hop_enabled) {
+                int hop_ms = hop_timeout_ms(&g_daemon, now_ms);
+                if (hop_ms >= 0) {
+                    int wake = hop_ms < 1 ? 1 : hop_ms;
+                    if (budget_ms < 0 || wake < budget_ms) { budget_ms = wake; }
+                }
+            }
+            if (monitoring && g_daemon.tx_q.count > 0 && g_daemon.tx_q.interval_ms > 0) {
+                int64_t diff_ms = g_daemon.tx_q.next_tx_ms - now_ms;
+                int tx_ms = (diff_ms < 1) ? 1 : (int)diff_ms;
+                if (budget_ms < 0 || tx_ms < budget_ms) { budget_ms = tx_ms; }
+            }
+
+            struct timeval *tvp = NULL;
+            if (budget_ms >= 0) {
+                tv.tv_sec  = budget_ms / 1000;
+                tv.tv_usec = (budget_ms % 1000) * 1000;
+                tvp = &tv;
+            }
             fd_set *wset = (monitoring && g_daemon.tx_q.count > 0
                          && g_daemon.tx_q.interval_ms == 0
                          && g_daemon.tx_fd >= 0 && !g_daemon.mock_mode) ? &wfds : NULL;
-
             r = select(maxfd + 1, &rfds, wset, NULL, tvp);
         }
 
@@ -329,16 +317,7 @@ int main(int argc, char *argv[])
             continue;
         }
 
-        /* ── Autonomous channel hopping (§3.2) ────────────────────────── */
-        if (g_daemon.hop_enabled && g_daemon.hop_channel_count > 0) {
-            int64_t now_ms = util_monotonic_ms();
-            if (now_ms >= g_daemon.next_hop_ms) {
-                g_daemon.hop_index = (g_daemon.hop_index + 1) % g_daemon.hop_channel_count;
-                int nxt_chan = g_daemon.hop_channels[g_daemon.hop_index];
-                (void)radio_set_channel(&g_daemon, nxt_chan);
-                g_daemon.next_hop_ms = now_ms + (int64_t)g_daemon.hop_interval_ms;
-            }
-        }
+        (void)hop_on_tick(&g_daemon);
 
         /* ── Discovery ────────────────────────────────────────────────── */
         if (FD_ISSET(g_daemon.disc_fd, &rfds)) {

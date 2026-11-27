@@ -714,10 +714,10 @@ static void cmd_hop_start(daemon_t *d, const char *id, const char *params)
     d->hop_interval_ms = dwell_ms;
     d->hop_index = 0;
     d->hop_enabled = true;
-    d->next_hop_ms = util_monotonic_ms() + (int64_t)d->hop_interval_ms;
 
     /* Immediately tune to first hopping channel */
     (void)radio_set_channel(d, d->hop_channels[0]);
+    d->next_hop_ms = util_monotonic_ms() + (int64_t)d->hop_interval_ms;
 
     (void)snprintf(data, sizeof(data),
         "{\"hop_active\":true,\"dwell_ms\":%d,\"channel_count\":%d,\"current_channel\":%d}",
