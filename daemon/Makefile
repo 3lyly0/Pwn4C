@@ -19,7 +19,7 @@
 SRCS := main.c util.c json_parse.c radio.c capture.c stream.c \
         discovery.c control.c mock.c wifi_scan.c wifi_sta.c beacon_parse.c \
         eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c \
-        ops/hop.c
+        ops/hop.c ops/deadman.c
 
 OBJS := $(SRCS:.c=.o)
 
@@ -88,9 +88,10 @@ TEST_SRCS := tests/test_json.c tests/test_stream_hdr.c \
              tests/test_rogue_ap.c
 TEST_BIN  := tests/run_tests
 
-test: $(TEST_BIN)
+test: $(TEST_BIN) $(HOP_TEST_BIN)
 	@echo "[test] running unit tests..."
 	./$(TEST_BIN)
+	./$(HOP_TEST_BIN)
 
 $(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c capture.c beacon_parse.c eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c
 	@mkdir -p tests
@@ -100,9 +101,9 @@ $(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c capture.c beacon
 
 HOP_TEST_BIN := tests/run_hop_tests
 
-$(HOP_TEST_BIN): tests/test_hop_deadman.c ops/hop.c radio.c util.c pwn4cd.h
+$(HOP_TEST_BIN): tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c radio.c util.c pwn4cd.h
 	$(CC_NATIVE) $(CFLAGS_NATIVE) $(LDFLAGS_NATIVE) -I. -o $@ \
-		tests/test_hop_deadman.c ops/hop.c radio.c util.c
+		tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c radio.c util.c
 
 # ── Clean ─────────────────────────────────────────────────────────────────── #
 clean:

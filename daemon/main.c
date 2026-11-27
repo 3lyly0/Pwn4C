@@ -9,7 +9,7 @@
  *   --eth   IF          Ethernet interface name (default: eth0)
  *   --psk   SECRET      Require HMAC-SHA256 challenge-response auth on TCP :4444
  *   --psk-file PATH     Read pre-shared key from file (default: /etc/pwn4c.key if present)
- *   --idle-timeout SEC  Dead-man failsafe: stop monitor after SEC seconds of idle
+ *   --idle-timeout SEC  Dead-man: no control command for SEC seconds closes the client and stops monitor, unless that session was started with persist and a ttl. UDP stream traffic does not count. 0 disables.
  *
  * Architecture: single-process, select(2)-driven event loop.
  *   No threads.  No dynamic allocation in the frame path.
@@ -59,7 +59,7 @@ static void usage(const char *prog)
         "  --eth   IF          Ethernet interface (default: eth0)\n"
         "  --psk   SECRET      Require HMAC-SHA256 PSK authentication on TCP :4444\n"
         "  --psk-file PATH     Read PSK from file (default: /etc/pwn4c.key if present)\n"
-        "  --idle-timeout SEC  Dead-man failsafe timeout in seconds (0 = disabled)\n",
+        "  --idle-timeout SEC  Dead-man: no control command for SEC seconds closes the client and stops monitor, unless that session was started with persist and a ttl. UDP stream traffic does not count. 0 disables.\n",
         prog);
 }
 
@@ -294,15 +294,9 @@ int main(int argc, char *argv[])
             break;
         }
 
-        /* ── Dead-man failsafe check (§4.2) ───────────────────────────── */
-        if (g_daemon.idle_timeout_sec > 0 && g_daemon.ctrl_client_fd >= 0) {
-            int64_t now_sec = util_monotonic_sec();
-            if (now_sec - g_daemon.last_activity_sec >= (int64_t)g_daemon.idle_timeout_sec) {
-                util_log("main", "dead-man failsafe: client idle for %ds — stopping monitor",
-                         g_daemon.idle_timeout_sec);
-                ctrl_close_client(&g_daemon);
-                continue;
-            }
+        if (deadman_eval(&g_daemon, util_monotonic_sec()) != DEADMAN_QUIET) {
+            deadman_apply(&g_daemon);
+            continue;
         }
 
         /* ── Monitor session TTL (survives client disconnects) ────────── */
@@ -384,9 +378,7 @@ int main(int argc, char *argv[])
             int strim = 16;
             while (strim-- > 0) {
                 int sr = stream_send_next(&g_daemon);
-                if (sr > 0) {
-                    g_daemon.last_activity_sec = util_monotonic_sec();
-                } else {
+                if (sr <= 0) {
                     break;
                 }
             }

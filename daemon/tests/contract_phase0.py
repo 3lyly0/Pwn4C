@@ -97,9 +97,12 @@ def deadman_keepalive():
                       "params": {"channel": 6}})
         if mon.get("status") != "ok":
             return say("FAIL", "deadman-keepalive", "start %s" % mon)
-        for i in range(4):
-            time.sleep(1.0)
+        end = time.time() + 4.0
+        i = 0
+        while time.time() < end:
+            time.sleep(0.3)
             st = d.send({"id": "k%d" % i, "command": "GET_STATUS", "params": {}})
+            i += 1
             if st["data"]["state"] != "monitor":
                 return say("FAIL", "deadman-keepalive", "state %s" % st["data"]["state"])
         return say("PASS", "deadman-keepalive")

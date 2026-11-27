@@ -198,7 +198,7 @@ typedef struct {
 
     /* Self-healing & dead-man failsafe (§4.2) */
     int          idle_timeout_sec;      /* 0 = disabled; >0 = dead-man timer  */
-    int64_t      last_activity_sec;     /* monotonic sec of last ctrl activity*/
+    int64_t      last_activity_sec;     /* monotonic sec of the last accepted control connection or complete control line; UDP sends do not update it */
     uint64_t     iface_recoveries;      /* count of self-healed ENETDOWN/DEV  */
 
     /* Peer address (filled from TCP connect, used for stream UDP target)     */
@@ -337,6 +337,18 @@ int     radio_apply_persisted(daemon_t *d);
 /* ops/hop.c */
 int hop_timeout_ms(const daemon_t *d, int64_t now_ms);
 int hop_on_tick(daemon_t *d);
+
+/* ops/deadman.c */
+typedef enum {
+    DEADMAN_QUIET = 0,
+    DEADMAN_CLOSE_KEEP = 1,       /* persist and TTL: close client, leave monitor */
+    DEADMAN_CLOSE_TEARDOWN = 2    /* close client and tear monitor down */
+} deadman_verdict_t;
+
+deadman_verdict_t deadman_eval(const daemon_t *d, int64_t now_sec);
+void deadman_format(deadman_verdict_t v, int idle_sec, int ttl_sec,
+                    char *buf, size_t n);
+void deadman_apply(daemon_t *d);
 
 /* capture.c */
 int     capture_open(daemon_t *d);
