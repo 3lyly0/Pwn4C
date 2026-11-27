@@ -346,19 +346,7 @@ int     stream_open(daemon_t *d);
 void    stream_close(daemon_t *d);
 int     stream_send_next(daemon_t *d);     /* drain one ring slot to UDP      */
 
-/* control.c */
-int     ctrl_setup(daemon_t *d);
-int     ctrl_accept(daemon_t *d);
-int     ctrl_handle_line(daemon_t *d, const char *line);
-void    ctrl_send(daemon_t *d, const char *json_line);
-void    ctrl_close_client(daemon_t *d);
-void    ctrl_teardown_monitor(daemon_t *d);
-/*
- * ctrl_teardown_monitor covers every path that ends a capture session.
- * It also fires when radio_mode is RADIO_MONITOR (e.g. an in-flight
- * WIFI_SCAN) even if the daemon state has not been flipped.
- */
-int     tx_queue_drain_step(daemon_t *d);
+#include "pwn4cd/control.h"
 
 /* discovery.c */
 int     disc_setup(daemon_t *d);

@@ -19,7 +19,12 @@
 SRCS := main.c util.c json_parse.c \
         radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
         capture.c stream.c \
-        discovery.c control.c mock.c wifi_scan.c wifi_sta.c beacon_parse.c \
+        discovery.c \
+        control/listen.c control/dispatch.c control/auth.c control/encode_json.c \
+        control/handlers_monitor.c control/handlers_inject.c control/handlers_radio.c \
+        control/handlers_wifi.c control/handlers_rogue.c control/handlers_upgrade.c \
+        control/handlers_meta.c \
+        mock.c wifi_scan.c wifi_sta.c beacon_parse.c \
         eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c \
         ops/hop.c ops/deadman.c
 

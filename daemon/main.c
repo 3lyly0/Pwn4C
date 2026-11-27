@@ -30,8 +30,6 @@
 /* Declare mock_tick (mock.c) */
 void mock_tick(daemon_t *d);
 
-/* Declare ctrl_recv (control.c) */
-int ctrl_recv(daemon_t *d);
 
 /* ── Static ring buffer (512 KiB, in BSS — avoids stack pressure on MIPS) ─── */
 static uint8_t g_ring[RING_BYTES];
