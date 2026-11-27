@@ -13,6 +13,7 @@
 #include "pwn4cd.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -60,6 +61,12 @@ void mock_run(daemon_t *d)
         d->base_mac[3] = 0xca;
         d->base_mac[4] = 0xfe;
         d->base_mac[5] = 0x01;
+    }
+
+    {
+        const char *env = getenv("PWN4C_MOCK_CHANNEL_DELAY_MS");
+        g_mock_channel_delay_ms = (env && env[0] != '\0') ? atoi(env) : 0;
+        if (g_mock_channel_delay_ms < 0) { g_mock_channel_delay_ms = 0; }
     }
 
     util_log("mock", "mock mode active — no hardware ops");

@@ -210,6 +210,15 @@ assert probe_sta["probed"] is True, probe_sta
 assert probe_sta["ssid"] == "other-net", probe_sta
 print("    [assert GET_CLIENTS: 1 associated + 1 PNL-only station: PASS]")
 
+# Hop mutates d->channel once mock radio_set_channel records it. The twin
+# refuses to start unless the monitor channel matches, so park on 6 first.
+# The later HOP_STOP assertion still expects hop_active == false.
+hop_park = send_cmd({"id": "cmd-hop-park", "command": "HOP_STOP", "params": {}})
+assert hop_park["status"] == "ok" and hop_park["data"]["hop_active"] is False, hop_park
+park = send_cmd({"id": "cmd-park-ch", "command": "SET_CHANNEL", "params": {"channel": 6}})
+assert park["status"] == "ok" and park["data"]["channel"] == 6, park
+print("    [assert hopper parked on channel 6 before rogue AP: PASS]")
+
 # 7c. Evil twin: the daemon starts a hostapd AP on a dedicated __ap vif and
 # reports it through GET_ROGUE_AP. In mock mode nothing touches a radio, but
 # the state machine, validation and teardown are the real ones.

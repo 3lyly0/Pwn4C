@@ -66,6 +66,8 @@ static int iw_run(const char *fmt, ...)
 /* In mock mode all radio ops are no-ops that always succeed */
 #define MOCK_RETURN(d) do { if ((d)->mock_mode) { return 0; } } while(0)
 
+int g_mock_channel_delay_ms;
+
 /* ── Standard POSIX ioctl Interface Management (No /sbin/ip Spawning) ────── */
 
 /*
@@ -864,7 +866,14 @@ static bool radio_profile_enabled(void)
 int radio_enter_monitor(daemon_t *d, int channel)
 {
     int r;
-    MOCK_RETURN(d);
+    if (d->mock_mode) {
+        if (channel < CHAN_MIN || channel > CHAN_MAX) { return -1; }
+        d->saved_channel    = d->channel > 0 ? d->channel : 6;
+        d->saved_radio_mode = d->radio_mode;
+        d->radio_mode       = RADIO_MONITOR;
+        d->channel          = channel;
+        return 0;
+    }
 
     if (channel < CHAN_MIN || channel > CHAN_MAX) {
         util_log("radio", "invalid channel %d", channel);
@@ -961,7 +970,11 @@ int radio_enter_monitor(daemon_t *d, int channel)
  */
 int radio_exit_monitor(daemon_t *d)
 {
-    MOCK_RETURN(d);
+    if (d->mock_mode) {
+        d->radio_mode = (d->saved_radio_mode == RADIO_NORMAL)
+                            ? RADIO_NORMAL : RADIO_DOWN;
+        return 0;
+    }
 
     util_trace("radio", "exit-monitor saved=%d", (int)d->saved_radio_mode);
 
@@ -1000,7 +1013,14 @@ int radio_set_channel(daemon_t *d, int channel)
 {
     int r;
     int actual = 0;
-    MOCK_RETURN(d);
+    if (d->mock_mode) {
+        if (channel < CHAN_MIN || channel > CHAN_MAX) { return -1; }
+        if (g_mock_channel_delay_ms > 0) {
+            util_sleep_ms(g_mock_channel_delay_ms);
+        }
+        d->channel = channel;
+        return 0;
+    }
 
     if (channel < CHAN_MIN || channel > CHAN_MAX) { return -1; }
 

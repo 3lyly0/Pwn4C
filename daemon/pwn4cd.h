@@ -312,6 +312,10 @@ int     util_random_hex(char *out, size_t hex_chars);
 int     util_wpa_psk_hex(const char *passphrase, const char *ssid,
                          char out_hex[65]);
 
+/* Mock-only. 0 unless PWN4C_MOCK_CHANNEL_DELAY_MS is set or a unit test assigns it.
+ * radio_set_channel sleeps this long before recording d->channel. */
+extern int g_mock_channel_delay_ms;
+
 /* radio.c */
 int     radio_set_down(daemon_t *d);
 int     radio_enter_monitor(daemon_t *d, int channel);
