@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,6 +63,9 @@ func TestDoCancelUnblocksRead(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("Do after cancel succeeded; the connection should be closed")
+	}
+	if !strings.Contains(err.Error(), "control connection closed") {
+		t.Fatalf("Do err = %v, want control connection closed", err)
 	}
 }
 

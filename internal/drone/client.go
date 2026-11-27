@@ -109,22 +109,25 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 	if c.conn == nil {
 		return nil, fmt.Errorf("control connection closed")
 	}
-
+	conn := c.conn
+	done := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
+		defer close(done)
 		deadline := time.Unix(0, 1)
-		_ = c.conn.SetReadDeadline(deadline)
-		_ = c.conn.SetWriteDeadline(deadline)
+		_ = conn.SetReadDeadline(deadline)
+		_ = conn.SetWriteDeadline(deadline)
 	})
 	defer func() {
-		stop()
-		if c.conn != nil {
-			_ = c.conn.SetReadDeadline(time.Time{})
-			_ = c.conn.SetWriteDeadline(time.Time{})
+		stopped := stop()
+		if !stopped {
+			<-done
 		}
+		_ = conn.SetReadDeadline(time.Time{})
+		_ = conn.SetWriteDeadline(time.Time{})
 	}()
 
 	payload = append(payload, '\n')
-	if _, err := c.conn.Write(payload); err != nil {
+	if _, err := conn.Write(payload); err != nil {
 		if ctx.Err() != nil {
 			c.fail(ctx)
 			return nil, ctx.Err()
@@ -132,6 +135,10 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 		return nil, fmt.Errorf("write command: %w", err)
 	}
 
+	// Read lines until the response matching id arrives. The daemon may
+	// interleave unsolicited events (e.g. BUFFER_OVERFLOW) with command
+	// replies; those must be consumed and skipped rather than mistaken for
+	// the reply, which would desynchronize the stream by one message.
 	for {
 		line, err := c.reader.ReadBytes('\n')
 		if err != nil {
@@ -165,6 +172,8 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 			}
 			continue
 		}
+
+		// Not a command response (no status): skip defensively.
 		if envelope.Status == "" {
 			continue
 		}
@@ -173,7 +182,12 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 			return nil, fmt.Errorf("unmarshal response (%s): %w", string(line), err)
 		}
 		if resp.ID != id {
+			// Stale reply for an earlier request; keep waiting for ours.
 			continue
+		}
+		if err := ctx.Err(); err != nil {
+			c.fail(ctx)
+			return nil, err
 		}
 		return &resp, nil
 	}
