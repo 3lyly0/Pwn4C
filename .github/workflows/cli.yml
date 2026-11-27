@@ -51,8 +51,14 @@ jobs:
       - name: Go vet
         run: go vet ./...
 
+      - name: Build mock daemon for golden tests
+        run: make -C daemon
+
       - name: Run Tests
         run: go test -v ./...
+        env:
+          PWN4C_REQUIRE_DAEMON: "1"
+          PWN4CD_BIN: ${{ github.workspace }}/daemon/pwn4cd
 
   build-matrix:
     name: Build CLI (${{ matrix.os }})

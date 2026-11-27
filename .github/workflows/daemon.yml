@@ -37,6 +37,27 @@ jobs:
       - name: Mock transcript
         run: bash tests/mock_transcript.sh
 
+      - name: Hop and dead-man contract (red until Phase 1)
+        run: |
+          set +e
+          python3 tests/contract_phase0.py > /tmp/contract.out
+          code=$?
+          cat /tmp/contract.out
+          set -e
+          grep -q 'PASS deadman-keepalive' /tmp/contract.out
+          if grep -q 'FAIL deadman-keepalive' /tmp/contract.out; then
+            echo "keepalive harness failed"
+            exit 1
+          fi
+          grep -q 'FAIL hop-owner' /tmp/contract.out
+          grep -q 'FAIL deadman-stream' /tmp/contract.out
+          grep -q 'FAIL deadman-persist-ttl' /tmp/contract.out
+          grep -q 'FAIL deadman-persist-no-ttl' /tmp/contract.out
+          if [ "$code" -eq 0 ]; then
+            echo "contract passed; Phase 0 expects it red"
+            exit 1
+          fi
+
   cross-compile:
     name: Cross-compile (mipsel static)
     needs: test-native
