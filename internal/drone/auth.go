@@ -1,17 +1,21 @@
 package drone
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
-// Authenticate performs the HMAC-SHA256 challenge-response handshake (§4.1)
-func (c *ControlClient) Authenticate(psk string) error {
-	resp, err := c.SendCommand("GET_CHALLENGE", nil)
+func (c *ControlClient) Authenticate(ctx context.Context, psk string) error {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_GetChallenge{GetChallenge: &protocolv1.GetChallengeParams{}},
+	})
 	if err != nil {
 		return fmt.Errorf("GET_CHALLENGE: %w", err)
 	}
@@ -37,8 +41,9 @@ func (c *ControlClient) Authenticate(psk string) error {
 	mac.Write([]byte(chal.Nonce))
 	sig := hex.EncodeToString(mac.Sum(nil))
 
-	authResp, err := c.SendCommand("AUTH", map[string]interface{}{
-		"hmac": sig,
+	hmacVal := sig
+	authResp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_Auth{Auth: &protocolv1.AuthParams{Hmac: &hmacVal}},
 	})
 	if err != nil {
 		return fmt.Errorf("AUTH: %w", err)

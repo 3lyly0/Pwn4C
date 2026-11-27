@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -79,7 +80,9 @@ Use -o - to stream raw PCAP bytes to stdout for live Wireshark analysis:
 
 		// 2. Connect to drone via TCP control channel
 		fmt.Fprintf(logOut, "[+] Connecting to drone control at %s:%d...\n", target, drone.DefaultControlPort)
-		client, err := drone.ConnectControl(target, 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		client, err := drone.ConnectControl(ctx, target)
 		if err != nil {
 			fmt.Fprintf(logOut, "[!] Failed to connect to control channel: %v\n", err)
 			os.Exit(1)

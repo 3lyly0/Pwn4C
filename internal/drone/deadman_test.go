@@ -1,6 +1,7 @@
 package drone
 
 import (
+	"context"
 	"net"
 	"os"
 	"os/exec"
@@ -38,7 +39,9 @@ func dialControl(t *testing.T) *ControlClient {
 	var client *ControlClient
 	var err error
 	for time.Now().Before(deadline) {
-		client, err = ConnectControl("127.0.0.1", 2*time.Second)
+		attempt, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		client, err = ConnectControl(attempt, "127.0.0.1")
+		cancel()
 		if err == nil {
 			return client
 		}

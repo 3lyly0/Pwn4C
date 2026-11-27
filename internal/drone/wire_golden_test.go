@@ -1,6 +1,7 @@
 package drone
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"os"
@@ -37,7 +38,9 @@ func TestWireGolden(t *testing.T) {
 	var err error
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		client, err = ConnectControl("127.0.0.1", 2*time.Second)
+		attempt, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		client, err = ConnectControl(attempt, "127.0.0.1")
+		cancel()
 		if err == nil {
 			break
 		}

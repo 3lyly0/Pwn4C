@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"time"
@@ -37,7 +38,9 @@ var statusCmd = &cobra.Command{
 		}
 
 		fmt.Printf("[+] Connecting to drone at %s:%d...\n", target, drone.DefaultControlPort)
-		client, err := drone.ConnectControl(target, time.Duration(statusTimeout)*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(statusTimeout)*time.Second)
+		defer cancel()
+		client, err := drone.ConnectControl(ctx, target)
 		if err != nil {
 			fmt.Printf("[!] Failed to connect to control port: %v\n", err)
 			os.Exit(1)

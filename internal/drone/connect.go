@@ -2,11 +2,11 @@ package drone
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"net"
 	"os"
 	"strings"
-	"time"
 )
 
 // DefaultPSK holds the global pre-shared key configured via --psk or PWN4C_PSK.
@@ -14,12 +14,16 @@ var DefaultPSK string
 
 // ConnectControl dials the drone's TCP control port and performs PSK
 // challenge-response authentication if DefaultPSK or PWN4C_PSK is configured.
-func ConnectControl(droneAddr string, timeout time.Duration) (*ControlClient, error) {
+// The context bounds dial and authentication. It is not retained.
+func ConnectControl(ctx context.Context, droneAddr string) (*ControlClient, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !strings.Contains(droneAddr, ":") {
 		droneAddr = fmt.Sprintf("%s:%d", droneAddr, DefaultControlPort)
 	}
 
-	conn, err := net.DialTimeout("tcp", droneAddr, timeout)
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", droneAddr)
 	if err != nil {
 		return nil, fmt.Errorf("connect to %s: %w", droneAddr, err)
 	}
@@ -34,7 +38,7 @@ func ConnectControl(droneAddr string, timeout time.Duration) (*ControlClient, er
 		psk = os.Getenv("PWN4C_PSK")
 	}
 	if psk != "" {
-		if err := client.Authenticate(psk); err != nil {
+		if err := client.Authenticate(ctx, psk); err != nil {
 			_ = conn.Close()
 			return nil, fmt.Errorf("authentication failed: %w", err)
 		}

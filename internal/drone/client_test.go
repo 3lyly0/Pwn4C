@@ -23,6 +23,15 @@ func extractID(line []byte) string {
 	return string(m[1])
 }
 
+func TestConnectControlHonorsCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := ConnectControl(ctx, "127.0.0.1:1")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ConnectControl err = %v, want canceled", err)
+	}
+}
+
 func TestDoCancelUnblocksRead(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
