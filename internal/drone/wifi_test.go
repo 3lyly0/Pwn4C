@@ -3,6 +3,8 @@ package drone
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/3lyly0/Pwn4C/internal/protocol/ndjson"
 )
 
 // WIFI_CONNECT must always carry an explicit share flag: the daemon defaults
@@ -10,27 +12,22 @@ import (
 // no-op against newer firmware.
 func TestWifiConnectParams(t *testing.T) {
 	p := wifiConnectParams("TestNet", "", "", "", "", true)
-	if p["ssid"] != "TestNet" {
-		t.Fatalf("ssid = %v", p["ssid"])
+	raw, err := ndjson.MarshalParams(p)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if p["share"] != true {
-		t.Fatalf("share = %v, want true", p["share"])
-	}
-	for _, absent := range []string{"psk", "bssid", "encryption", "mac"} {
-		if _, ok := p[absent]; ok {
-			t.Fatalf("%s should be omitted when empty", absent)
-		}
+	if string(raw) != `{"share":true,"ssid":"TestNet"}` {
+		t.Fatalf("params = %s", raw)
 	}
 
 	p = wifiConnectParams("TestNet", "p@ssw0rd!", "aa:bb:cc:dd:ee:ff", "sae-mixed", "02:11:22:33:44:55", false)
-	if p["share"] != false {
-		t.Fatalf("share = %v, want false", p["share"])
+	raw, err = ndjson.MarshalParams(p)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if p["psk"] != "p@ssw0rd!" || p["bssid"] != "aa:bb:cc:dd:ee:ff" || p["encryption"] != "sae-mixed" {
-		t.Fatalf("optional fields not forwarded: %+v", p)
-	}
-	if p["mac"] != "02:11:22:33:44:55" {
-		t.Fatalf("mac not forwarded: %+v", p)
+	want := `{"bssid":"aa:bb:cc:dd:ee:ff","encryption":"sae-mixed","mac":"02:11:22:33:44:55","psk":"p@ssw0rd!","share":false,"ssid":"TestNet"}`
+	if string(raw) != want {
+		t.Fatalf("params = %s", raw)
 	}
 }
 

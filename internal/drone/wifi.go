@@ -1,9 +1,12 @@
 package drone
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // WirelessNetwork is one AP entry in a WIFI_SCAN survey response. Hidden
@@ -67,11 +70,11 @@ func okOrError(resp *BaseResponse, what string) error {
 // ScanNetworks surveys nearby access points from the drone's monitor radio.
 // dwellMs controls how long the sweep runs per call (daemon clamps it to
 // 1s..15s). Networks come back sorted by signal strength, strongest first.
-func (c *ControlClient) ScanNetworks(dwellMs int) ([]WirelessNetwork, error) {
-	params := map[string]interface{}{
-		"dwell_ms": dwellMs,
-	}
-	resp, err := c.SendCommand("WIFI_SCAN", params)
+func (c *ControlClient) ScanNetworks(ctx context.Context, dwellMs int) ([]WirelessNetwork, error) {
+	dwell := int32(dwellMs)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_WifiScan{WifiScan: &protocolv1.WifiScanParams{DwellMs: &dwell}},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -92,16 +95,17 @@ func (c *ControlClient) ScanNetworks(dwellMs int) ([]WirelessNetwork, error) {
 // share NATs the drone's LAN behind the station link so a host plugged into a
 // LAN port reaches the internet. Association completes asynchronously — poll
 // WifiStatus afterwards.
-func (c *ControlClient) WifiConnect(ssid, password, bssid, encryption string, share bool) error {
-	return c.WifiConnectWithMAC(ssid, password, bssid, encryption, "", share)
+func (c *ControlClient) WifiConnect(ctx context.Context, ssid, password, bssid, encryption string, share bool) error {
+	return c.WifiConnectWithMAC(ctx, ssid, password, bssid, encryption, "", share)
 }
 
 // WifiConnectWithMAC is WifiConnect with an optional station MAC. The address
 // is written to the pwn4c_sta UCI profile so netifd applies it when the
 // netdev is created (an ioctl would race with vif creation).
-func (c *ControlClient) WifiConnectWithMAC(ssid, password, bssid, encryption, mac string, share bool) error {
-	resp, err := c.SendCommand("WIFI_CONNECT",
-		wifiConnectParams(ssid, password, bssid, encryption, mac, share))
+func (c *ControlClient) WifiConnectWithMAC(ctx context.Context, ssid, password, bssid, encryption, mac string, share bool) error {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_WifiConnect{WifiConnect: wifiConnectParams(ssid, password, bssid, encryption, mac, share)},
+	})
 	if err != nil {
 		return err
 	}
@@ -110,29 +114,31 @@ func (c *ControlClient) WifiConnectWithMAC(ssid, password, bssid, encryption, ma
 
 // wifiConnectParams builds the WIFI_CONNECT payload. Split out so the wire
 // format can be asserted without a live drone.
-func wifiConnectParams(ssid, password, bssid, encryption, mac string, share bool) map[string]interface{} {
-	params := map[string]interface{}{
-		"ssid":  ssid,
-		"share": share,
+func wifiConnectParams(ssid, password, bssid, encryption, mac string, share bool) *protocolv1.WifiConnectParams {
+	params := &protocolv1.WifiConnectParams{
+		Ssid:  &ssid,
+		Share: &share,
 	}
 	if password != "" {
-		params["psk"] = password
+		params.Psk = &password
 	}
 	if bssid != "" {
-		params["bssid"] = bssid
+		params.Bssid = &bssid
 	}
 	if encryption != "" {
-		params["encryption"] = encryption
+		params.Encryption = &encryption
 	}
 	if mac != "" {
-		params["mac"] = mac
+		params.Mac = &mac
 	}
 	return params
 }
 
 // WifiStatus reports the drone's upstream station link state.
-func (c *ControlClient) WifiStatus() (*WifiLinkStatus, error) {
-	resp, err := c.SendCommand("WIFI_STATUS", nil)
+func (c *ControlClient) WifiStatus(ctx context.Context) (*WifiLinkStatus, error) {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_WifiStatus{WifiStatus: &protocolv1.WifiStatusParams{}},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -149,8 +155,10 @@ func (c *ControlClient) WifiStatus() (*WifiLinkStatus, error) {
 
 // WifiDisconnect removes the station profile and returns the radio to the
 // boot-safe DOWN state.
-func (c *ControlClient) WifiDisconnect() error {
-	resp, err := c.SendCommand("WIFI_DISCONNECT", nil)
+func (c *ControlClient) WifiDisconnect(ctx context.Context) error {
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_WifiDisconnect{WifiDisconnect: &protocolv1.WifiDisconnectParams{}},
+	})
 	if err != nil {
 		return err
 	}

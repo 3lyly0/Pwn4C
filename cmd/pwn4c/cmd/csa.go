@@ -162,7 +162,7 @@ Add --follow to leave the drone watching the new channel until Ctrl+C.`,
 				os.Exit(1)
 			}
 
-			res, err := client.InjectFrame(frameHex, 1, 0, int(csaRate))
+			res, err := client.InjectFrame(context.Background(), frameHex, 1, 0, int(csaRate))
 			if err != nil {
 				fmt.Printf("[!] Injection failed after %d frame(s): %v\n", i, err)
 				os.Exit(1)

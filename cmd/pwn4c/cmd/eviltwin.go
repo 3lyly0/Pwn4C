@@ -302,7 +302,7 @@ func kickEvilTwinClients(client *drone.ControlClient, o evilTwinOptions) {
 
 	fmt.Printf("[+] Kicking clients: %d broadcast deauth frame(s) from %s...\n",
 		o.kickCount, o.bssid)
-	res, err := client.InjectFrame(frameHex, o.kickCount, 10, 0)
+	res, err := client.InjectFrame(context.Background(), frameHex, o.kickCount, 10, 0)
 	if err != nil {
 		fmt.Printf("[!] Warning: deauth injection failed: %v\n", err)
 		return

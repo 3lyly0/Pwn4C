@@ -70,7 +70,7 @@ func runDeauthWithListen(client *drone.ControlClient, frameHex string) {
 	fmt.Printf("    Channel    : %d\n", deauthChannel)
 
 	txBefore, txBeforeOK := readInjectFrames(client)
-	res, err := client.InjectFrame(frameHex, deauthCount, deauthInterval, 0)
+	res, err := client.InjectFrame(context.Background(), frameHex, deauthCount, deauthInterval, 0)
 	if err != nil {
 		fmt.Printf("[!] Injection failed: %v\n", err)
 		if filterApplied {

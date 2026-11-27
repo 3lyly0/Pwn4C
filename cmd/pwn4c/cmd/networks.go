@@ -41,7 +41,7 @@ recognize them later.`,
 
 		fmt.Printf("[+] Surveying nearby networks (dwell %dms, this blocks the drone briefly)...\n",
 			networksDwell)
-		nets, err := client.ScanNetworks(networksDwell)
+		nets, err := client.ScanNetworks(context.Background(), networksDwell)
 		if err != nil {
 			fmt.Printf("[!] Scan failed: %v\n", err)
 			os.Exit(1)

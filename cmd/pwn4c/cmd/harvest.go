@@ -289,7 +289,7 @@ func runHarvestDeauth(client *drone.ControlClient, bssid, clientMAC string, chan
 	}
 
 	fmt.Printf("[+] Injecting %d deauth frame(s) to trigger a re-handshake...\n", count)
-	res, err := client.InjectFrame(frameHex, count, 10, 0)
+	res, err := client.InjectFrame(context.Background(), frameHex, count, 10, 0)
 	if err != nil {
 		fmt.Printf("[!] Warning: deauth injection failed: %v\n", err)
 		return

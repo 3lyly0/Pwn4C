@@ -32,7 +32,7 @@ func (s *shellState) doStatus() {
 
 func (s *shellState) doNetworks() {
 	fmt.Println("[*] Surveying networks (the drone sweeps channels 1-13)...")
-	nets, err := s.client.ScanNetworks(4000)
+	nets, err := s.client.ScanNetworks(context.Background(), 4000)
 	if err != nil {
 		fmt.Printf("[!] Scan failed: %v\n", err)
 		return

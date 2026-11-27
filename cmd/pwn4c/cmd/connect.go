@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -45,7 +46,7 @@ func waitForWifiJoin(client *drone.ControlClient, timeoutSec int, share bool) (b
 	retryable := true
 
 	for {
-		st, err := client.WifiStatus()
+		st, err := client.WifiStatus(context.Background())
 		if err == nil {
 			last = st
 
@@ -208,7 +209,7 @@ is up (or --timeout expires) and then prints the assigned IP.`,
 				fmt.Printf("[*] Station MAC: %s\n", mac)
 			}
 			fmt.Println("[*] Restarting the radio and applying the station profile (can take ~30s)...")
-			if err := client.WifiConnectWithMAC(ssid, password, connectBSSID,
+			if err := client.WifiConnectWithMAC(context.Background(), ssid, password, connectBSSID,
 				connectEncryption, mac, share); err != nil {
 				fmt.Printf("[!] Connect failed: %v\n", err)
 				os.Exit(1)

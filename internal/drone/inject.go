@@ -1,9 +1,12 @@
 package drone
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // InjectionResult is the SEND_INJECTION payload. Requested counts what the
@@ -25,8 +28,8 @@ type InjectionResult struct {
 // immediately, how many are still queued in the drone's paced TX ring, and
 // how many were dropped because the ring was full. Queued frames leave the
 // air over the next interval_ms milliseconds.
-func (c *ControlClient) SendInjection(frameHex string, count int, intervalMs int) (sent int, queued int, failed int, err error) {
-	res, err := c.InjectFrame(frameHex, count, intervalMs, 0)
+func (c *ControlClient) SendInjection(ctx context.Context, frameHex string, count int, intervalMs int) (sent int, queued int, failed int, err error) {
+	res, err := c.InjectFrame(ctx, frameHex, count, intervalMs, 0)
 	if err != nil {
 		return 0, 0, 0, err
 	}
@@ -36,16 +39,22 @@ func (c *ControlClient) SendInjection(frameHex string, count int, intervalMs int
 // InjectFrame is SendInjection with an optional PHY rate override (0 keeps the
 // rate already encoded in the radiotap header). The whole burst is accounted
 // for: Requested == Sent + Pending + Failed.
-func (c *ControlClient) InjectFrame(frameHex string, count, intervalMs, rateMbps int) (*InjectionResult, error) {
-	params := map[string]interface{}{
-		"frame_hex":   frameHex,
-		"count":       count,
-		"interval_ms": intervalMs,
+func (c *ControlClient) InjectFrame(ctx context.Context, frameHex string, count, intervalMs, rateMbps int) (*InjectionResult, error) {
+	frame := frameHex
+	n := int32(count)
+	interval := int32(intervalMs)
+	params := &protocolv1.SendInjectionParams{
+		FrameHex:   &frame,
+		Count:      &n,
+		IntervalMs: &interval,
 	}
 	if rateMbps > 0 {
-		params["rate_mbps"] = rateMbps
+		rate := int32(rateMbps)
+		params.RateMbps = &rate
 	}
-	resp, err := c.SendCommand("SEND_INJECTION", params)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_SendInjection{SendInjection: params},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +64,6 @@ func (c *ControlClient) InjectFrame(frameHex string, count, intervalMs, rateMbps
 		}
 		return nil, fmt.Errorf("failed to inject frame")
 	}
-
 	var data InjectionResult
 	if err := json.Unmarshal(resp.Data, &data); err != nil {
 		return nil, fmt.Errorf("unmarshal injection result: %w", err)

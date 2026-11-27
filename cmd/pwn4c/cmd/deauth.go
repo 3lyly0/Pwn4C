@@ -192,7 +192,7 @@ func runPlainDeauth(client *drone.ControlClient, frameHex string, weStartedMonit
 	}
 
 	txBefore, txBeforeOK := readInjectFrames(client)
-	res, err := client.InjectFrame(frameHex, deauthCount, deauthInterval, 0)
+	res, err := client.InjectFrame(context.Background(), frameHex, deauthCount, deauthInterval, 0)
 	if err != nil {
 		fmt.Printf("[!] Injection failed: %v\n", err)
 		os.Exit(1)

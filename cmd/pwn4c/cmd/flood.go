@@ -329,7 +329,7 @@ func runFlood(client *drone.ControlClient, o floodOptions) (int, int, error) {
 			return sent, failed, err
 		}
 
-		res, err := client.InjectFrame(frameHex, 1, 0, int(o.rate))
+		res, err := client.InjectFrame(context.Background(), frameHex, 1, 0, int(o.rate))
 		if err != nil {
 			return sent, failed, fmt.Errorf("injection failed after %d frame(s): %w", sent, err)
 		}

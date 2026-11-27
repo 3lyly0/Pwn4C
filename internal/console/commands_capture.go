@@ -135,7 +135,7 @@ func (s *shellState) doListen(deauth bool) {
 		receiver, frames := s.startReceiver(outPath)
 		fmt.Printf("[+] Injecting %d deauth frames against %s...\n", count, bssid)
 		txBefore, txBeforeOK := s.ops.ReadInjectFrames(s.client)
-		res, err := s.client.InjectFrame(frameHex, count, 10, 0)
+		res, err := s.client.InjectFrame(context.Background(), frameHex, count, 10, 0)
 		if err != nil {
 			receiver.Close()
 			fmt.Printf("[!] Injection failed: %v\n", err)

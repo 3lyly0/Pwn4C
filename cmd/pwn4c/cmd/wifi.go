@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -26,7 +27,7 @@ var wifiStatusCmd = &cobra.Command{
 		client := connectOrExit(target)
 		defer client.Close()
 
-		st, err := client.WifiStatus()
+		st, err := client.WifiStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to query Wi-Fi status: %v\n", err)
 			return
@@ -76,7 +77,7 @@ var wifiDisconnectCmd = &cobra.Command{
 		defer client.Close()
 
 		fmt.Println("[+] Removing the station profile...")
-		if err := client.WifiDisconnect(); err != nil {
+		if err := client.WifiDisconnect(context.Background()); err != nil {
 			fmt.Printf("[!] Disconnect failed: %v\n", err)
 			return
 		}

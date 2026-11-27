@@ -1,6 +1,7 @@
 package console
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -37,7 +38,7 @@ func (s *shellState) doConnect() {
 		fmt.Printf("[*] '%s' is not visible in the air — the drone will scan for it by name.\n", ssid)
 	}
 
-	if err := s.client.WifiConnect(ssid, password, "", "", true); err != nil {
+	if err := s.client.WifiConnect(context.Background(), ssid, password, "", "", true); err != nil {
 		fmt.Printf("[!] Connect failed: %v\n", err)
 		return
 	}
@@ -45,7 +46,7 @@ func (s *shellState) doConnect() {
 	fmt.Println("[*] Waiting for association (up to 45s)...")
 	deadline := time.Now().Add(45 * time.Second)
 	for time.Now().Before(deadline) {
-		st, err := s.client.WifiStatus()
+		st, err := s.client.WifiStatus(context.Background())
 		if err == nil && st.Connected {
 			fmt.Printf("[+] Joined '%s' — IP: %s (channel %d)\n", st.SSID, st.IP, st.Channel)
 			if st.Sharing {
@@ -59,7 +60,7 @@ func (s *shellState) doConnect() {
 }
 
 func (s *shellState) doWifiStatus() {
-	st, err := s.client.WifiStatus()
+	st, err := s.client.WifiStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -77,7 +78,7 @@ func (s *shellState) doWifiStatus() {
 }
 
 func (s *shellState) doLeave() {
-	if err := s.client.WifiDisconnect(); err != nil {
+	if err := s.client.WifiDisconnect(context.Background()); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}
