@@ -284,6 +284,8 @@ The Drone resolves the Host's IP from the TCP connection's peer address and begi
 
 Without `persist`, a client disconnect tears the monitor interface down and restores the radio. With `persist`, the capture survives reconnects (for example after a Wi-Fi roam on the control path); `ttl_sec` bounds that survival so the radio is never left in monitor mode indefinitely.
 
+`--idle-timeout` (daemon process flag, default 0 = off) is not the same as a TCP drop. While a client is connected, N seconds without a control command closes that client. The monitor is torn down in the same step unless this session was started with `persist: true` and `ttl_sec > 0`, in which case it runs until the TTL. Reading the UDP stream does not count as a command. `persist: true` with `ttl_sec: 0` still survives a TCP drop and does not survive the idle timer.
+
 **Errors:**
 - `ALREADY_MONITORING`: Monitor mode is already active. Send `STOP_MONITOR` first.
 - `ROGUE_AP_ACTIVE`: A rogue AP is running; stop it before starting monitor mode.

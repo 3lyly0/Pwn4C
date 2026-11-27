@@ -589,6 +589,10 @@ exist where clients are. Confirm the AP channel with `pwn4c networks` and pass
 network may go minutes without a data frame. Try `--seconds 60`, or `--watch`
 to keep the table refreshing.
 
+### Monitor stops while the CLI is still running
+
+The daemon idle timer (`pwn4cd --idle-timeout`) closes the control connection when the host sends no command for N seconds. Frames on UDP port 5555 do not keep that timer alive. A capture that should outlive a quiet control socket has to be started with both persistence and a TTL (`pwn4c monitor --persist --seconds N`, or `START_MONITOR` with `persist: true` and `ttl_sec` > 0). `--persist` alone still survives a dropped TCP connection; it does not survive the idle timer. The default firmware start does not pass `--idle-timeout`, so this timer is off unless you set it.
+
 **3. A BSSID frame filter is still installed.** `pwn4c clients` clears it, but a
 daemon left in a filtered state by another tool keeps dropping everything else.
 Start a fresh monitor session without `--filter-bssid` (`pwn4c monitor -c 6`) to

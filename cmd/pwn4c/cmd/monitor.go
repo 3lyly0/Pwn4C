@@ -177,7 +177,7 @@ func init() {
 	monitorCmd.Flags().BoolVar(&monitorHop, "hop", false, "Enable autonomous drone-side channel hopping")
 	monitorCmd.Flags().StringVar(&monitorHopChannels, "channels", "1,6,11", "Comma-separated channels for --hop (e.g. 1,6,11)")
 	monitorCmd.Flags().IntVar(&monitorHopDwell, "dwell", 250, "Dwell time per channel in ms for --hop")
-	monitorCmd.Flags().IntVar(&monitorSeconds, "seconds", 0, "Stop capturing after N seconds (0 = until Ctrl+C)")
-	monitorCmd.Flags().BoolVar(&monitorPersist, "persist", false, "Keep the radio capturing if the control connection drops")
+	monitorCmd.Flags().IntVar(&monitorSeconds, "seconds", 0, "Stop capturing after N seconds (0 = until Ctrl+C). Also sets the monitor TTL that a persisted session needs in order to survive the daemon idle timeout")
+	monitorCmd.Flags().BoolVar(&monitorPersist, "persist", false, "Keep capturing after the control connection drops. The daemon idle timeout still stops the radio unless --seconds sets a TTL")
 	rootCmd.AddCommand(monitorCmd)
 }
