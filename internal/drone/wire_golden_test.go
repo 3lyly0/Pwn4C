@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 func TestWireGolden(t *testing.T) {
@@ -51,7 +53,9 @@ func TestWireGolden(t *testing.T) {
 	}
 	defer client.Close()
 
-	stResp, err := client.SendCommand("GET_STATUS", nil)
+	stResp, err := client.Do(context.Background(), &protocolv1.Request{
+		Params: &protocolv1.Request_GetStatus{GetStatus: &protocolv1.GetStatusParams{}},
+	})
 	if err != nil {
 		t.Fatalf("GET_STATUS: %v", err)
 	}
@@ -71,8 +75,13 @@ func TestWireGolden(t *testing.T) {
 		t.Fatalf("idle status = %+v", st)
 	}
 
-	monResp, err := client.SendCommand("START_MONITOR", map[string]interface{}{
-		"channel": 6, "ht_mode": "HT20",
+	ht := "HT20"
+	ch := int32(6)
+	monResp, err := client.Do(context.Background(), &protocolv1.Request{
+		Params: &protocolv1.Request_StartMonitor{StartMonitor: &protocolv1.StartMonitorParams{
+			Channel: &ch,
+			HtMode:  &ht,
+		}},
 	})
 	if err != nil {
 		t.Fatalf("START_MONITOR: %v", err)
@@ -97,15 +106,13 @@ func TestWireGolden(t *testing.T) {
 		t.Fatalf("stream_target %q: %v", mon.StreamTarget, err)
 	}
 
-	var hs HandshakesData
+	var hs *HandshakesData
 	ready := false
 	for i := 0; i < 20; i++ {
-		resp, err := client.SendCommand("GET_HANDSHAKES", nil)
+		var err error
+		hs, err = client.GetHandshakes(context.Background(), 0, false)
 		if err != nil {
 			t.Fatalf("GET_HANDSHAKES: %v", err)
-		}
-		if err := json.Unmarshal(resp.Data, &hs); err != nil {
-			t.Fatalf("handshake unmarshal: %v", err)
 		}
 		if hs.Count >= 1 {
 			ready = true

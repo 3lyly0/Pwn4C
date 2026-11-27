@@ -80,7 +80,7 @@ func TestDeadmanPersistVsIdle(t *testing.T) {
 		}
 		defer udp.Close()
 		client := dialControl(t)
-		if _, err := client.SendCommand("START_MONITOR", map[string]interface{}{"channel": 6}); err != nil {
+		if err := client.StartMonitorOpts(context.Background(), 6, false, 0); err != nil {
 			t.Fatalf("start: %v", err)
 		}
 		drainStream(t, udp, 4*time.Second)
@@ -107,9 +107,7 @@ func TestDeadmanPersistVsIdle(t *testing.T) {
 		}
 		defer udp.Close()
 		client := dialControl(t)
-		if _, err := client.SendCommand("START_MONITOR", map[string]interface{}{
-			"channel": 6, "persist": true, "ttl_sec": 30,
-		}); err != nil {
+		if err := client.StartMonitorOpts(context.Background(), 6, true, 30); err != nil {
 			t.Fatalf("start: %v", err)
 		}
 		drainStream(t, udp, 4*time.Second)
@@ -136,9 +134,7 @@ func TestDeadmanPersistVsIdle(t *testing.T) {
 		}
 		defer udp.Close()
 		client := dialControl(t)
-		if _, err := client.SendCommand("START_MONITOR", map[string]interface{}{
-			"channel": 6, "persist": true, "ttl_sec": 0,
-		}); err != nil {
+		if err := client.StartMonitorOpts(context.Background(), 6, true, 0); err != nil {
 			t.Fatalf("start: %v", err)
 		}
 		drainStream(t, udp, 4*time.Second)

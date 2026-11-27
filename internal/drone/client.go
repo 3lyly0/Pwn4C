@@ -35,13 +35,6 @@ type AsyncEvent struct {
 	Data  json.RawMessage `json:"data"`
 }
 
-// CommandRequest represents an outgoing JSON command
-type CommandRequest struct {
-	ID      string                 `json:"id"`
-	Command string                 `json:"command"`
-	Params  map[string]interface{} `json:"params,omitempty"`
-}
-
 // ControlError details
 type ControlError struct {
 	Code    string `json:"code"`
@@ -64,21 +57,6 @@ func (c *ControlClient) Close() error {
 		return c.conn.Close()
 	}
 	return nil
-}
-
-// SendCommand sends a command and returns the JSON response.
-// Tasks 3–6 call this. Task 7 deletes it.
-func (c *ControlClient) SendCommand(cmd string, params map[string]interface{}) (*BaseResponse, error) {
-	c.mu.Lock()
-	c.msgSeq++
-	id := fmt.Sprintf("cmd-%d", c.msgSeq)
-	c.mu.Unlock()
-
-	payload, err := json.Marshal(CommandRequest{ID: id, Command: cmd, Params: params})
-	if err != nil {
-		return nil, fmt.Errorf("marshal command: %w", err)
-	}
-	return c.roundTrip(context.Background(), id, payload)
 }
 
 // Do sends the proto request and waits for the matching reply.
