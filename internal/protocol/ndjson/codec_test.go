@@ -1,0 +1,210 @@
+package ndjson
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"regexp"
+	"testing"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
+	"google.golang.org/protobuf/proto"
+)
+
+func i32(v int32) *int32   { return &v }
+func str(v string) *string { return &v }
+func boolean(v bool) *bool { return &v }
+
+func TestOptionalFieldsArePointers(t *testing.T) {
+	var _ *bool = (&protocolv1.WifiConnectParams{}).Share
+	var _ *int32 = (&protocolv1.SetChannelParams{}).Channel
+	var _ *uint64 = (&protocolv1.StatusData{}).InjectFrames
+}
+
+func TestMarshalWifiConnect(t *testing.T) {
+	raw, err := MarshalParams(&protocolv1.WifiConnectParams{
+		Ssid:  str("TestNet"),
+		Share: boolean(true),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(raw); got != `{"share":true,"ssid":"TestNet"}` {
+		t.Fatalf("params = %s", got)
+	}
+
+	raw, err = MarshalParams(&protocolv1.WifiConnectParams{
+		Ssid:       str("TestNet"),
+		Share:      boolean(false),
+		Psk:        str("p@ssw0rd!"),
+		Bssid:      str("aa:bb:cc:dd:ee:ff"),
+		Encryption: str("sae-mixed"),
+		Mac:        str("02:11:22:33:44:55"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"bssid":"aa:bb:cc:dd:ee:ff","encryption":"sae-mixed","mac":"02:11:22:33:44:55","psk":"p@ssw0rd!","share":false,"ssid":"TestNet"}`
+	if string(raw) != want {
+		t.Fatalf("params = %s", raw)
+	}
+
+	raw, err = MarshalParams(&protocolv1.WifiConnectParams{
+		Ssid:  str("a<b&c>"),
+		Share: boolean(false),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(raw, []byte(`"ssid":"a<b&c>"`)) {
+		t.Fatalf("protojson escaped a reserved char: %s", raw)
+	}
+}
+
+func TestMarshalOmitsEmptyAndKeepsZero(t *testing.T) {
+	raw, err := MarshalParams(&protocolv1.GetStatusParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{}` {
+		t.Fatalf("empty = %s", raw)
+	}
+	line, err := MarshalRequest("cmd-1", "GET_STATUS", &protocolv1.GetStatusParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(line) != `{"id":"cmd-1","command":"GET_STATUS"}` {
+		t.Fatalf("envelope = %s", line)
+	}
+
+	raw, err = MarshalParams(&protocolv1.SetFilterParams{MgmtOnly: boolean(false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{"mgmt_only":false}` {
+		t.Fatalf("filter = %s", raw)
+	}
+
+	raw, err = MarshalParams(&protocolv1.HopStartParams{
+		Channels: []int32{1, 6, 11},
+		DwellMs:  i32(0),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{"channels":[1,6,11],"dwell_ms":0}` {
+		t.Fatalf("hop = %s", raw)
+	}
+
+	raw, err = MarshalParams(&protocolv1.SendInjectionParams{
+		FrameHex:   str("aabb"),
+		Count:      i32(1),
+		IntervalMs: i32(0),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{"count":1,"frame_hex":"aabb","interval_ms":0}` {
+		t.Fatalf("inject = %s", raw)
+	}
+}
+
+func TestStatusFieldNames(t *testing.T) {
+	md := (&protocolv1.StatusData{}).ProtoReflect().Descriptor()
+	got := map[string]bool{}
+	for i := 0; i < md.Fields().Len(); i++ {
+		got[string(md.Fields().Get(i).Name())] = true
+	}
+	want := []string{
+		"state", "channel", "ap_channel", "sta_channel", "ap_iface", "sta_iface",
+		"mac", "tx_power_dbm", "monitor_active", "monitor_persist", "monitor_ttl_sec",
+		"tx_queue_depth", "tx_queue_max", "uptime_seconds", "cpu_temp_celsius",
+		"free_ram_bytes", "firmware_version", "drone_id", "rx_frames", "tx_frames",
+		"inject_frames", "inject_requested", "inject_dropped", "ring_overruns",
+		"inject_failures", "kernel_drops", "iface_recoveries",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("field count = %d, want %d", len(got), len(want))
+	}
+	for _, name := range want {
+		if !got[name] {
+			t.Fatalf("missing proto field %s", name)
+		}
+	}
+}
+
+func TestEveryDaemonCommandIsInTheSchema(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "..", "daemon", "control", "dispatch.c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, m := range regexp.MustCompile(`strcmp\(cmd, "([A-Z0-9_]+)"\)`).FindAllSubmatch(src, -1) {
+		found[string(m[1])] = true
+	}
+	if len(found) != len(schemaCommands) {
+		t.Fatalf("dispatch has %d commands, schema table has %d", len(found), len(schemaCommands))
+	}
+	for _, c := range schemaCommands {
+		if !found[c.name] {
+			t.Fatalf("schema command %s is not in dispatch.c", c.name)
+		}
+		got, params, err := protocolv1.CommandOf(c.req)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got != c.name {
+			t.Fatalf("CommandOf = %s, want %s", got, c.name)
+		}
+		if params == nil {
+			t.Fatalf("%s params message is nil", c.name)
+		}
+	}
+	mainSrc, err := os.ReadFile(filepath.Join("..", "..", "..", "daemon", "main.c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(mainSrc, []byte("BUFFER_OVERFLOW")) {
+		t.Fatal("daemon/main.c no longer emits BUFFER_OVERFLOW")
+	}
+	ev := &protocolv1.Event{}
+	if ev.ProtoReflect().Descriptor().Oneofs().Len() != 1 {
+		t.Fatal("Event needs a data oneof")
+	}
+}
+
+// schemaCommands is the wire checklist. Keep it aligned with CommandOf.
+var schemaCommands = []struct {
+	name string
+	req  *protocolv1.Request
+}{
+	{"GET_CHALLENGE", &protocolv1.Request{Params: &protocolv1.Request_GetChallenge{GetChallenge: &protocolv1.GetChallengeParams{}}}},
+	{"AUTH", &protocolv1.Request{Params: &protocolv1.Request_Auth{Auth: &protocolv1.AuthParams{}}}},
+	{"GET_STATUS", &protocolv1.Request{Params: &protocolv1.Request_GetStatus{GetStatus: &protocolv1.GetStatusParams{}}}},
+	{"START_MONITOR", &protocolv1.Request{Params: &protocolv1.Request_StartMonitor{StartMonitor: &protocolv1.StartMonitorParams{}}}},
+	{"STOP_MONITOR", &protocolv1.Request{Params: &protocolv1.Request_StopMonitor{StopMonitor: &protocolv1.StopMonitorParams{}}}},
+	{"RESTORE_NORMAL", &protocolv1.Request{Params: &protocolv1.Request_RestoreNormal{RestoreNormal: &protocolv1.RestoreNormalParams{}}}},
+	{"SET_CHANNEL", &protocolv1.Request{Params: &protocolv1.Request_SetChannel{SetChannel: &protocolv1.SetChannelParams{}}}},
+	{"SET_FILTER", &protocolv1.Request{Params: &protocolv1.Request_SetFilter{SetFilter: &protocolv1.SetFilterParams{}}}},
+	{"HOP_START", &protocolv1.Request{Params: &protocolv1.Request_HopStart{HopStart: &protocolv1.HopStartParams{}}}},
+	{"HOP_STOP", &protocolv1.Request{Params: &protocolv1.Request_HopStop{HopStop: &protocolv1.HopStopParams{}}}},
+	{"SEND_INJECTION", &protocolv1.Request{Params: &protocolv1.Request_SendInjection{SendInjection: &protocolv1.SendInjectionParams{}}}},
+	{"SET_TX_POWER", &protocolv1.Request{Params: &protocolv1.Request_SetTxPower{SetTxPower: &protocolv1.SetTxPowerParams{}}}},
+	{"SET_MAC", &protocolv1.Request{Params: &protocolv1.Request_SetMac{SetMac: &protocolv1.SetMacParams{}}}},
+	{"REBOOT", &protocolv1.Request{Params: &protocolv1.Request_Reboot{Reboot: &protocolv1.RebootParams{}}}},
+	{"GET_DIAGNOSTICS", &protocolv1.Request{Params: &protocolv1.Request_GetDiagnostics{GetDiagnostics: &protocolv1.GetDiagnosticsParams{}}}},
+	{"GET_HANDSHAKES", &protocolv1.Request{Params: &protocolv1.Request_GetHandshakes{GetHandshakes: &protocolv1.GetHandshakesParams{}}}},
+	{"GET_CLIENTS", &protocolv1.Request{Params: &protocolv1.Request_GetClients{GetClients: &protocolv1.GetClientsParams{}}}},
+	{"START_ROGUE_AP", &protocolv1.Request{Params: &protocolv1.Request_StartRogueAp{StartRogueAp: &protocolv1.StartRogueApParams{}}}},
+	{"STOP_ROGUE_AP", &protocolv1.Request{Params: &protocolv1.Request_StopRogueAp{StopRogueAp: &protocolv1.StopRogueApParams{}}}},
+	{"GET_ROGUE_AP", &protocolv1.Request{Params: &protocolv1.Request_GetRogueAp{GetRogueAp: &protocolv1.GetRogueApParams{}}}},
+	{"WIFI_SCAN", &protocolv1.Request{Params: &protocolv1.Request_WifiScan{WifiScan: &protocolv1.WifiScanParams{}}}},
+	{"WIFI_CONNECT", &protocolv1.Request{Params: &protocolv1.Request_WifiConnect{WifiConnect: &protocolv1.WifiConnectParams{}}}},
+	{"WIFI_STATUS", &protocolv1.Request{Params: &protocolv1.Request_WifiStatus{WifiStatus: &protocolv1.WifiStatusParams{}}}},
+	{"WIFI_DISCONNECT", &protocolv1.Request{Params: &protocolv1.Request_WifiDisconnect{WifiDisconnect: &protocolv1.WifiDisconnectParams{}}}},
+	{"UPGRADE", &protocolv1.Request{Params: &protocolv1.Request_Upgrade{Upgrade: &protocolv1.UpgradeParams{}}}},
+}
+
+// Keep proto imported for the pointer assertion's documentation; MarshalParams
+// returns the object protojson produced.
+var _ proto.Message = (*protocolv1.Request)(nil)

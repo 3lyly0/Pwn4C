@@ -1,0 +1,373 @@
+syntax = "proto3";
+
+package pwn4c.v1;
+
+option go_package = "github.com/3lyly0/Pwn4C/internal/protocol/v1;protocolv1";
+
+// Phase 3 schema for the control connection on TCP :4444.
+//
+// The socket still carries one JSON object per line. Do not protojson-marshal
+// Request, and do not protojson-marshal an envelope. The codec writes
+// {"id","command","params"} with encoding/json and protojson-encodes only the
+// selected params message (UseProtoNames, so keys stay the proto names).
+// A nil optional field is omitted. A set optional field is emitted, including
+// false, 0, and "". An empty params object is omitted; the daemon treats that
+// the same as {}.
+//
+// Response messages describe the daemon's "data" object. The live client still
+// decodes that object with encoding/json into the structs in internal/drone.
+// PROTO_VERSION stays 1. UDP :5555 is not in this file.
+
+message Request {
+  oneof params {
+    GetChallengeParams get_challenge = 1;
+    AuthParams auth = 2;
+    GetStatusParams get_status = 3;
+    StartMonitorParams start_monitor = 4;
+    StopMonitorParams stop_monitor = 5;
+    RestoreNormalParams restore_normal = 6;
+    SetChannelParams set_channel = 7;
+    SetFilterParams set_filter = 8;
+    HopStartParams hop_start = 9;
+    HopStopParams hop_stop = 10;
+    SendInjectionParams send_injection = 11;
+    SetTxPowerParams set_tx_power = 12;
+    SetMacParams set_mac = 13;
+    RebootParams reboot = 14;
+    GetDiagnosticsParams get_diagnostics = 15;
+    GetHandshakesParams get_handshakes = 16;
+    GetClientsParams get_clients = 17;
+    StartRogueApParams start_rogue_ap = 18;
+    StopRogueApParams stop_rogue_ap = 19;
+    GetRogueApParams get_rogue_ap = 20;
+    WifiScanParams wifi_scan = 21;
+    WifiConnectParams wifi_connect = 22;
+    WifiStatusParams wifi_status = 23;
+    WifiDisconnectParams wifi_disconnect = 24;
+    UpgradeParams upgrade = 25;
+  }
+}
+
+// Known error.code strings, kept as a string on the wire:
+// AUTH_FAILED, AUTH_REQUIRED, INVALID_COMMAND, INVALID_PARAMS, INVALID_CHANNEL,
+// INVALID_BSSID, INVALID_MAC, INVALID_POWER, INVALID_FRAME, INTERFACE_ERROR,
+// NOT_MONITORING, MONITORING_ACTIVE, ROGUE_AP_ACTIVE, ALREADY_RUNNING,
+// FILTER_ERROR, TX_QUEUE_FULL, UPGRADE_DOWNLOAD_FAILED, UPGRADE_VERIFY_FAILED,
+// INTERNAL_ERROR.
+
+message Error {
+  string code = 1;
+  string message = 2;
+}
+
+message GetChallengeParams {}
+message AuthParams {
+  optional string hmac = 1;
+}
+message GetStatusParams {}
+message StartMonitorParams {
+  optional string bssid = 1;
+  optional int32 channel = 2;
+  optional string ht_mode = 3;
+  optional bool mgmt_only = 4;
+  optional bool persist = 5;
+  optional int32 ttl_sec = 6;
+}
+message StopMonitorParams {}
+message RestoreNormalParams {}
+message SetChannelParams {
+  optional int32 channel = 1;
+}
+message SetFilterParams {
+  optional string bssid = 1;
+  optional bool mgmt_only = 2;
+  optional bool reset = 3;
+}
+message HopStartParams {
+  repeated int32 channels = 1;
+  optional int32 dwell_ms = 2;
+}
+message HopStopParams {}
+message SendInjectionParams {
+  optional int32 count = 1;
+  optional string frame_hex = 2;
+  optional int32 interval_ms = 3;
+  optional int32 rate_mbps = 4;
+}
+message SetTxPowerParams {
+  optional int32 power_dbm = 1;
+}
+message SetMacParams {
+  optional string mac = 1;
+}
+message RebootParams {}
+message GetDiagnosticsParams {}
+message GetHandshakesParams {
+  optional int32 offset = 1;
+  optional bool reset = 2;
+}
+message GetClientsParams {
+  optional int32 offset = 1;
+  optional bool reset = 2;
+}
+message StartRogueApParams {
+  optional string bssid = 1;
+  optional int32 channel = 2;
+  optional bool hidden = 3;
+  optional string passphrase = 4;
+  optional string ssid = 5;
+}
+message StopRogueApParams {}
+message GetRogueApParams {}
+message WifiScanParams {
+  optional int32 dwell_ms = 1;
+}
+message WifiConnectParams {
+  optional string bssid = 1;
+  optional string encryption = 2;
+  optional string mac = 3;
+  optional string psk = 4;
+  optional bool share = 5;
+  optional string ssid = 6;
+}
+message WifiStatusParams {}
+message WifiDisconnectParams {}
+message UpgradeParams {
+  optional string sha256 = 1;
+  optional int64 size = 2;
+  optional string url = 3;
+}
+
+message ChallengeData {
+  bool auth_required = 1;
+  string nonce = 2;
+}
+message AuthData {
+  bool authenticated = 1;
+}
+message StatusData {
+  int32 ap_channel = 1;
+  string ap_iface = 2;
+  int32 channel = 3;
+  int32 cpu_temp_celsius = 4;
+  string drone_id = 5;
+  string firmware_version = 6;
+  int64 free_ram_bytes = 7;
+  uint64 iface_recoveries = 8;
+  uint64 inject_dropped = 9;
+  uint64 inject_failures = 10;
+  // Absent on firmware older than v1.3.3. The drone struct keeps *uint64.
+  optional uint64 inject_frames = 11;
+  uint64 inject_requested = 12;
+  uint32 kernel_drops = 13;
+  string mac = 14;
+  bool monitor_active = 15;
+  bool monitor_persist = 16;
+  int32 monitor_ttl_sec = 17;
+  uint64 ring_overruns = 18;
+  uint64 rx_frames = 19;
+  int32 sta_channel = 20;
+  string sta_iface = 21;
+  string state = 22;
+  uint64 tx_frames = 23;
+  int32 tx_power_dbm = 24;
+  int32 tx_queue_depth = 25;
+  uint32 tx_queue_max = 26;
+  int32 uptime_seconds = 27;
+}
+message StartMonitorData {
+  int32 channel = 1;
+  bool monitor_active = 2;
+  bool persist = 3;
+  string stream_target = 4;
+  int32 ttl_sec = 5;
+}
+message StopMonitorData {
+  uint64 frames_captured = 1;
+  uint64 frames_dropped = 2;
+  bool monitor_active = 3;
+}
+message RestoreNormalData {
+  string mode = 1;
+  bool monitor_active = 2;
+}
+message SetChannelData {
+  int32 channel = 1;
+  int32 switch_time_ms = 2;
+}
+// reset:true replies with only filter_active. The other two keys are then absent.
+message SetFilterData {
+  bool bssid_filtered = 1;
+  bool filter_active = 2;
+  bool mgmt_only = 3;
+}
+message HopStartData {
+  int32 channel_count = 1;
+  int32 current_channel = 2;
+  int32 dwell_ms = 3;
+  bool hop_active = 4;
+}
+message HopStopData {
+  int32 channel = 1;
+  bool hop_active = 2;
+}
+message InjectionData {
+  int32 frames_failed = 1;
+  int32 frames_pending = 2;
+  int32 frames_queued = 3;
+  int32 frames_requested = 4;
+  int32 frames_sent = 5;
+  int32 tx_queue_depth = 6;
+  uint32 tx_queue_max = 7;
+}
+message TxPowerData {
+  bool clamped = 1;
+  bool persisted = 2;
+  int32 power_dbm = 3;
+  int32 requested_dbm = 4;
+}
+message MacData {
+  bool applied = 1;
+  string mac = 2;
+  bool persisted = 3;
+  string requested_mac = 4;
+}
+message RebootData {
+  string message = 1;
+}
+message DiagnosticsMemory {
+  int64 free_bytes = 1;
+}
+message DiagnosticsWireless {
+  int32 channel = 1;
+  string driver = 2;
+  string interface = 3;
+}
+message DiagnosticsData {
+  string kernel_version = 1;
+  string load_average_raw = 2;
+  DiagnosticsMemory memory = 3;
+  int32 uptime_seconds = 4;
+  DiagnosticsWireless wireless = 5;
+}
+message Handshake {
+  string anonce = 1;
+  string bssid = 2;
+  string eapol = 3;
+  int32 eapol_len = 4;
+  int32 frames = 5;
+  string mic = 6;
+  int32 message_pair = 7;
+  string pmkid = 8;
+  string ssid = 9;
+  string ssid_hex = 10;
+  int32 ssid_len = 11;
+  string sta = 12;
+}
+message HandshakesData {
+  int32 count = 1;
+  repeated Handshake handshakes = 2;
+  int32 offset = 3;
+  int32 returned = 4;
+  int32 tracked = 5;
+  bool truncated = 6;
+}
+message Client {
+  int64 age_ms = 1;
+  bool associated = 2;
+  string bssid = 3;
+  int32 frames = 4;
+  bool has_rssi = 5;
+  bool probed = 6;
+  int32 rssi = 7;
+  string ssid = 8;
+  string ssid_hex = 9;
+  int32 ssid_len = 10;
+  string sta = 11;
+}
+message ClientsData {
+  repeated Client clients = 1;
+  int32 count = 2;
+  int32 offset = 3;
+  int32 returned = 4;
+  int32 tracked = 5;
+  bool truncated = 6;
+}
+// An inactive twin is {"active":false}. The other keys are then absent.
+message RogueApData {
+  bool active = 1;
+  string bssid = 2;
+  int32 channel = 3;
+  int32 clients = 4;
+  bool dnsmasq = 5;
+  bool hidden = 6;
+  bool hostapd = 7;
+  string interface = 8;
+  string ip = 9;
+  bool monitor_active = 10;
+  string security = 11;
+  string ssid = 12;
+  int64 uptime_sec = 13;
+}
+message WirelessNetwork {
+  string bssid = 1;
+  int32 channel = 2;
+  bool hidden = 3;
+  int32 signal_dbm = 4;
+  string ssid = 5;
+  int32 ssid_len = 6;
+  bool wps = 7;
+  int32 wps_config_methods = 8;
+  int32 wps_dp_id = 9;
+  bool wps_locked = 10;
+  int32 wps_state = 11;
+}
+message WifiScanData {
+  int32 count = 1;
+  int32 dwell_ms = 2;
+  repeated WirelessNetwork networks = 3;
+}
+// Hardware: connecting, ssid, share. Mock: connecting, mock.
+message WifiConnectData {
+  bool connecting = 1;
+  bool mock = 2;
+  bool share = 3;
+  string ssid = 4;
+}
+message WifiStatusData {
+  bool associated = 1;
+  string bssid = 2;
+  int32 channel = 3;
+  bool connected = 4;
+  string error = 5;
+  string error_detail = 6;
+  string iface = 7;
+  string ip = 8;
+  string mode = 9;
+  bool sharing = 10;
+  string ssid = 11;
+  string state = 12;
+  string wpa_state = 13;
+}
+// Hardware: connected, mode. Mock: connected, mock.
+message WifiDisconnectData {
+  bool connected = 1;
+  string mode = 2;
+  bool mock = 3;
+}
+message UpgradeData {
+  string message = 1;
+  bool rebooting = 2;
+}
+
+message Event {
+  string event = 1;
+  oneof data {
+    BufferOverflowData buffer_overflow = 10;
+  }
+}
+message BufferOverflowData {
+  uint32 buffer_size_bytes = 1;
+  int32 channel = 2;
+  uint64 dropped_frames = 3;
+}
