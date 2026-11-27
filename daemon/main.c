@@ -294,11 +294,6 @@ int main(int argc, char *argv[])
             break;
         }
 
-        if (deadman_eval(&g_daemon, util_monotonic_sec()) != DEADMAN_QUIET) {
-            deadman_apply(&g_daemon);
-            continue;
-        }
-
         /* ── Monitor session TTL (survives client disconnects) ────────── */
         if (g_daemon.monitor_deadline_ms > 0
             && util_monotonic_ms() >= g_daemon.monitor_deadline_ms
@@ -327,6 +322,12 @@ int main(int argc, char *argv[])
         if (g_daemon.ctrl_client_fd >= 0
          && FD_ISSET(g_daemon.ctrl_client_fd, &rfds)) {
             (void)ctrl_recv(&g_daemon);
+        }
+
+        /* Read control first so a complete line already queued counts as activity. */
+        if (deadman_eval(&g_daemon, util_monotonic_sec()) != DEADMAN_QUIET) {
+            deadman_apply(&g_daemon);
+            continue;
         }
 
         /* ── Non-blocking TX frame injection drain (§3.3, §3.5.7) ─────── */

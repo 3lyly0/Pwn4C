@@ -40,6 +40,19 @@ jobs:
       - name: Hop and dead-man contract
         run: python3 tests/contract_phase0.py
 
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+        working-directory: .
+
+      - name: Go wire tests (daemon required)
+        working-directory: .
+        env:
+          PWN4C_REQUIRE_DAEMON: "1"
+          PWN4CD_BIN: daemon/pwn4cd
+        run: go test ./internal/drone/ -count=1
+
   cross-compile:
     name: Cross-compile (mipsel static)
     needs: test-native
