@@ -1,9 +1,12 @@
 package drone
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // Client is one station reported by the daemon's GET_CLIENTS.
@@ -42,13 +45,16 @@ const clientsPageLimit = 64
 
 // GetClients fetches one page of stations, newest first. Pass reset=true to
 // clear the daemon's table before reading it.
-func (c *ControlClient) GetClients(offset int, reset bool) (*ClientsData, error) {
-	params := map[string]interface{}{"offset": offset}
+func (c *ControlClient) GetClients(ctx context.Context, offset int, reset bool) (*ClientsData, error) {
+	off := int32(offset)
+	params := &protocolv1.GetClientsParams{Offset: &off}
 	if reset {
-		params["reset"] = true
+		t := true
+		params.Reset_ = &t
 	}
-
-	resp, err := c.SendCommand("GET_CLIENTS", params)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_GetClients{GetClients: params},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +64,6 @@ func (c *ControlClient) GetClients(offset int, reset bool) (*ClientsData, error)
 		}
 		return nil, fmt.Errorf("GET_CLIENTS failed with status %q", resp.Status)
 	}
-
 	var out ClientsData
 	if err := json.Unmarshal(resp.Data, &out); err != nil {
 		return nil, fmt.Errorf("decode GET_CLIENTS: %w", err)
@@ -67,12 +72,12 @@ func (c *ControlClient) GetClients(offset int, reset bool) (*ClientsData, error)
 }
 
 // GetAllClients pages through the daemon table and returns every station.
-func (c *ControlClient) GetAllClients() ([]Client, error) {
+func (c *ControlClient) GetAllClients(ctx context.Context) ([]Client, error) {
 	var all []Client
 	offset := 0
 
 	for page := 0; page < clientsPageLimit; page++ {
-		data, err := c.GetClients(offset, false)
+		data, err := c.GetClients(ctx, offset, false)
 		if err != nil {
 			return nil, err
 		}

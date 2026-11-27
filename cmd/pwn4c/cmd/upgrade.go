@@ -80,7 +80,7 @@ The drone must be reachable over the LAN link (usually 192.168.4.1).`,
 		defer client.Close()
 
 		fmt.Println("[+] Sending UPGRADE command (the drone verifies size + SHA-256 before flashing)...")
-		if err := client.Upgrade(imageURL, size, sha); err != nil {
+		if err := client.Upgrade(context.Background(), imageURL, size, sha); err != nil {
 			fmt.Printf("[!] Upgrade failed: %v\n", err)
 			os.Exit(1)
 		}

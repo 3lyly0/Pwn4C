@@ -113,11 +113,11 @@ because hashcat 22000 requires the ESSID.`,
 			}
 			// The session was already running; only clear the harvest table so
 			// results reflect this run, not the previous one.
-			if _, err := client.GetHandshakes(0, true); err != nil {
+			if _, err := client.GetHandshakes(context.Background(), 0, true); err != nil {
 				fmt.Printf("[!] Warning: failed to reset the handshake table: %v\n", err)
 			}
 		} else {
-			if _, err := client.GetHandshakes(0, true); err != nil {
+			if _, err := client.GetHandshakes(context.Background(), 0, true); err != nil {
 				fmt.Printf("[!] Warning: failed to reset the handshake table: %v\n", err)
 			}
 		}
@@ -173,7 +173,7 @@ func collectHandshakes(client *drone.ControlClient, channel int, bssid string,
 		channel, timeout, harvestSuffix(bssid))
 
 	for {
-		page, err := client.GetAllHandshakes()
+		page, err := client.GetAllHandshakes(context.Background())
 		if err != nil {
 			fmt.Printf("\n[!] Failed to read handshakes: %v\n", err)
 			break

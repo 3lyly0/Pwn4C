@@ -285,7 +285,7 @@ func (s *shellState) doHarvest() {
 		}
 		// START_MONITOR clears the table; a channel switch does not, and a
 		// running session may already hold units from an earlier run.
-		if _, err := s.client.GetHandshakes(0, true); err != nil {
+		if _, err := s.client.GetHandshakes(context.Background(), 0, true); err != nil {
 			fmt.Printf("[!] Warning: failed to reset the handshake table: %v\n", err)
 		}
 	}
@@ -387,7 +387,7 @@ func (s *shellState) doClients() {
 	}
 
 	// A running session may already hold stations from an earlier run.
-	if _, err := s.client.GetClients(0, true); err != nil {
+	if _, err := s.client.GetClients(context.Background(), 0, true); err != nil {
 		fmt.Printf("[!] Warning: failed to reset the client table: %v\n", err)
 	}
 

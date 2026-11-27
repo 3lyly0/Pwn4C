@@ -2,6 +2,7 @@ package drone
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -10,19 +11,23 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // Upgrade issues the UPGRADE command: the drone downloads the image from
 // imageURL (a temporary HTTP server on the host), verifies size and SHA-256
 // and flashes it with sysupgrade. The drone reboots when the response has
 // been delivered — the connection drops right after.
-func (c *ControlClient) Upgrade(imageURL string, sizeBytes int64, sha256Hex string) error {
-	params := map[string]interface{}{
-		"url":    imageURL,
-		"size":   sizeBytes,
-		"sha256": sha256Hex,
-	}
-	resp, err := c.SendCommand("UPGRADE", params)
+func (c *ControlClient) Upgrade(ctx context.Context, imageURL string, sizeBytes int64, sha256Hex string) error {
+	url, sum, size := imageURL, sha256Hex, sizeBytes
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_Upgrade{Upgrade: &protocolv1.UpgradeParams{
+			Url:    &url,
+			Size:   &size,
+			Sha256: &sum,
+		}},
+	})
 	if err != nil {
 		return err
 	}

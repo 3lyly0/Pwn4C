@@ -179,7 +179,7 @@ func runEvilTwinSession(client *drone.ControlClient, o evilTwinOptions) ([]drone
 	fmt.Printf("[*] Starting the twin: %q on %s ch%d (%s)\n",
 		o.ssid, o.bssid, o.channel, security)
 
-	twin, err := client.StartRogueAP(drone.RogueAPParams{
+	twin, err := client.StartRogueAP(context.Background(), drone.RogueAPParams{
 		SSID:       o.ssid,
 		BSSID:      o.bssid,
 		Channel:    o.channel,
@@ -211,7 +211,7 @@ func runEvilTwinSession(client *drone.ControlClient, o evilTwinOptions) ([]drone
 	units, watchErr := watchEvilTwin(client, o)
 
 	fmt.Println("[*] Stopping the twin...")
-	if _, err := client.StopRogueAP(); err != nil {
+	if _, err := client.StopRogueAP(context.Background()); err != nil {
 		fmt.Printf("[!] Warning: failed to stop the twin: %v\n", err)
 	}
 	if weStarted {
@@ -256,7 +256,7 @@ func watchEvilTwin(client *drone.ControlClient, o evilTwinOptions) ([]drone.Hand
 		case <-ticker.C:
 		}
 
-		twin, err := client.GetRogueAP()
+		twin, err := client.GetRogueAP(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to read the twin's state: %v\n", err)
 		} else {
@@ -269,7 +269,7 @@ func watchEvilTwin(client *drone.ControlClient, o evilTwinOptions) ([]drone.Hand
 			}
 		}
 
-		page, err := client.GetAllHandshakes()
+		page, err := client.GetAllHandshakes(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to read handshakes: %v\n", err)
 			continue

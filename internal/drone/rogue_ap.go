@@ -1,10 +1,13 @@
 package drone
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // RogueAPParams describes the twin to start.
@@ -70,37 +73,45 @@ func ValidateRogueAPParams(p RogueAPParams) error {
 }
 
 // StartRogueAP brings the twin up and returns its state.
-func (c *ControlClient) StartRogueAP(p RogueAPParams) (*RogueAPData, error) {
+func (c *ControlClient) StartRogueAP(ctx context.Context, p RogueAPParams) (*RogueAPData, error) {
 	if err := ValidateRogueAPParams(p); err != nil {
 		return nil, err
 	}
-
-	params := map[string]interface{}{
-		"ssid":    p.SSID,
-		"bssid":   p.BSSID,
-		"channel": p.Channel,
-		"hidden":  p.Hidden,
+	ssid, bssid := p.SSID, p.BSSID
+	channel := int32(p.Channel)
+	hidden := p.Hidden
+	params := &protocolv1.StartRogueApParams{
+		Ssid:    &ssid,
+		Bssid:   &bssid,
+		Channel: &channel,
+		Hidden:  &hidden,
 	}
 	if p.Passphrase != "" {
-		params["passphrase"] = p.Passphrase
+		pass := p.Passphrase
+		params.Passphrase = &pass
 	}
-
-	return c.rogueCommand("START_ROGUE_AP", params)
+	return c.rogueCommand(ctx, "START_ROGUE_AP", &protocolv1.Request{
+		Params: &protocolv1.Request_StartRogueAp{StartRogueAp: params},
+	})
 }
 
 // StopRogueAP tears the twin down. It is idempotent: stopping a twin that is
 // not running is not an error.
-func (c *ControlClient) StopRogueAP() (*RogueAPData, error) {
-	return c.rogueCommand("STOP_ROGUE_AP", map[string]interface{}{})
+func (c *ControlClient) StopRogueAP(ctx context.Context) (*RogueAPData, error) {
+	return c.rogueCommand(ctx, "STOP_ROGUE_AP", &protocolv1.Request{
+		Params: &protocolv1.Request_StopRogueAp{StopRogueAp: &protocolv1.StopRogueApParams{}},
+	})
 }
 
 // GetRogueAP reads the twin's current state.
-func (c *ControlClient) GetRogueAP() (*RogueAPData, error) {
-	return c.rogueCommand("GET_ROGUE_AP", map[string]interface{}{})
+func (c *ControlClient) GetRogueAP(ctx context.Context) (*RogueAPData, error) {
+	return c.rogueCommand(ctx, "GET_ROGUE_AP", &protocolv1.Request{
+		Params: &protocolv1.Request_GetRogueAp{GetRogueAp: &protocolv1.GetRogueApParams{}},
+	})
 }
 
-func (c *ControlClient) rogueCommand(cmd string, params map[string]interface{}) (*RogueAPData, error) {
-	resp, err := c.SendCommand(cmd, params)
+func (c *ControlClient) rogueCommand(ctx context.Context, cmd string, req *protocolv1.Request) (*RogueAPData, error) {
+	resp, err := c.Do(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +121,6 @@ func (c *ControlClient) rogueCommand(cmd string, params map[string]interface{}) 
 		}
 		return nil, fmt.Errorf("%s failed with status %q", cmd, resp.Status)
 	}
-
 	var out RogueAPData
 	if err := json.Unmarshal(resp.Data, &out); err != nil {
 		return nil, fmt.Errorf("decode %s: %w", cmd, err)

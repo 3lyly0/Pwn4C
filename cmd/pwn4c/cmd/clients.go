@@ -114,7 +114,7 @@ START_MONITOR, so stopping the radio does not lose what was seen.`,
 		}
 
 		if clientsReset {
-			if _, err := client.GetClients(0, true); err != nil {
+			if _, err := client.GetClients(context.Background(), 0, true); err != nil {
 				fmt.Printf("[!] Warning: failed to reset the client table: %v\n", err)
 			}
 		}
@@ -180,7 +180,7 @@ func collectClients(client *drone.ControlClient, channel, seconds int) []drone.C
 	fmt.Printf("[*] Listening on channel %d for up to %ds...\n", channel, seconds)
 
 	for {
-		page, err := client.GetAllClients()
+		page, err := client.GetAllClients(context.Background())
 		if err != nil {
 			fmt.Printf("\n[!] Failed to read the client table: %v\n", err)
 			return stations
@@ -212,7 +212,7 @@ func watchClients(client *drone.ControlClient, channel int) {
 	defer ticker.Stop()
 
 	for {
-		stations, err := client.GetAllClients()
+		stations, err := client.GetAllClients(context.Background())
 		if err != nil {
 			fmt.Printf("[!] Failed to read the client table: %v\n", err)
 		} else {

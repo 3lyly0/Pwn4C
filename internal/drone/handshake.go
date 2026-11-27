@@ -1,11 +1,14 @@
 package drone
 
 import (
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net"
 	"strings"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 // Handshake is one crackable unit reported by the daemon's GET_HANDSHAKES.
@@ -46,13 +49,16 @@ const handshakesPageLimit = 64
 
 // GetHandshakes fetches one page of ready units. Pass reset=true to clear the
 // daemon's table before reading it.
-func (c *ControlClient) GetHandshakes(offset int, reset bool) (*HandshakesData, error) {
-	params := map[string]interface{}{"offset": offset}
+func (c *ControlClient) GetHandshakes(ctx context.Context, offset int, reset bool) (*HandshakesData, error) {
+	off := int32(offset)
+	params := &protocolv1.GetHandshakesParams{Offset: &off}
 	if reset {
-		params["reset"] = true
+		t := true
+		params.Reset_ = &t
 	}
-
-	resp, err := c.SendCommand("GET_HANDSHAKES", params)
+	resp, err := c.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_GetHandshakes{GetHandshakes: params},
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +68,6 @@ func (c *ControlClient) GetHandshakes(offset int, reset bool) (*HandshakesData, 
 		}
 		return nil, fmt.Errorf("GET_HANDSHAKES failed with status %q", resp.Status)
 	}
-
 	var out HandshakesData
 	if err := json.Unmarshal(resp.Data, &out); err != nil {
 		return nil, fmt.Errorf("decode GET_HANDSHAKES: %w", err)
@@ -71,12 +76,12 @@ func (c *ControlClient) GetHandshakes(offset int, reset bool) (*HandshakesData, 
 }
 
 // GetAllHandshakes pages through the daemon table and returns every ready unit.
-func (c *ControlClient) GetAllHandshakes() ([]Handshake, error) {
+func (c *ControlClient) GetAllHandshakes(ctx context.Context) ([]Handshake, error) {
 	var all []Handshake
 	offset := 0
 
 	for page := 0; page < handshakesPageLimit; page++ {
-		data, err := c.GetHandshakes(offset, false)
+		data, err := c.GetHandshakes(ctx, offset, false)
 		if err != nil {
 			return nil, err
 		}
