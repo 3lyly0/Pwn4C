@@ -116,6 +116,13 @@ int stream_send_next(daemon_t *d)
     r = capture_ring_pop(d, frame_buf, sizeof(frame_buf), &frame_len);
     if (r <= 0) { return r; }
 
+    if (d->mock_udp_drop) {
+        /* The frame already left the UDP ring. Do not transmit it.
+         * The critical ring was filled before ring_push_frame. */
+        d->stream_seq++;
+        return 1;
+    }
+
     /* §2.2: 48-bit monotonic µs timestamp (no rollover for 8.9 years)      *
      * Lower 32 bits → bytes 4-7; upper 16 bits → bytes 14-15 (timestamp_hi16) */
     {

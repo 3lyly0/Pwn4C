@@ -162,6 +162,7 @@ void cmd_start_monitor(daemon_t *d, const char *id, const char *params)
     /* A new session starts with an empty harvest and client table: results
      * from the previous capture stay readable until the next START_MONITOR. */
     hs_reset();
+    crit_reset();
     cl_reset();
 
     /*

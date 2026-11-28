@@ -217,6 +217,28 @@ void cmd_get_handshakes(daemon_t *d, const char *id, const char *params)
     send_ok(d, id, json);
 }
 
+void cmd_get_critical_frames(daemon_t *d, const char *id, const char *params)
+{
+    int limit = (int)CRIT_PAGE_MAX;
+
+    if (json_get_int(params, "limit", &limit) < 0 || limit < 1 || limit > (int)CRIT_PAGE_MAX) {
+        limit = (int)CRIT_PAGE_MAX;
+    }
+    send_ok(d, id, crit_frames_json(limit));
+}
+
+void cmd_ack_critical_frames(daemon_t *d, const char *id, const char *params)
+{
+    int through = 0;
+
+    if (json_get_int(params, "through_seq", &through) < 0 || through < 0) {
+        send_error(d, id, "INVALID_PARAMS",
+                   "through_seq is required and must be >= 0");
+        return;
+    }
+    send_ok(d, id, crit_ack_json((uint32_t)through));
+}
+
 /*
  * Reports every station the capture has seen, newest first, so the host can
  * list an inventory or pick a target. The table survives STOP_MONITOR, like

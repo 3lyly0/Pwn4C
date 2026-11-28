@@ -227,6 +227,8 @@ void ctrl_close_client(daemon_t *d)
         util_log("ctrl", "client gone; monitor persists (ttl=%d s)",
                  d->monitor_ttl_sec);
     }
+    /* Unacked EAPOL slots stay. The next client may receive the events again. */
+    crit_rearm_push();
     util_log("ctrl", "client gone");
     d->state         = (d->radio_mode == RADIO_MONITOR)
                            ? STATE_MONITORING : STATE_IDLE;

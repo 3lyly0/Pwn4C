@@ -180,6 +180,13 @@ func TestEveryDaemonCommandIsInTheSchema(t *testing.T) {
 	if !bytes.Contains(mainSrc, []byte("BUFFER_OVERFLOW")) {
 		t.Fatal("daemon/main.c no longer emits BUFFER_OVERFLOW")
 	}
+	flushSrc, ferr := os.ReadFile(filepath.Join("..", "..", "..", "daemon", "critical", "flush.c"))
+	if ferr != nil {
+		t.Fatal(ferr)
+	}
+	if !bytes.Contains(flushSrc, []byte("CRITICAL_FRAME")) {
+		t.Fatal("flush.c does not emit CRITICAL_FRAME")
+	}
 	ev := &protocolv1.Event{}
 	if ev.ProtoReflect().Descriptor().Oneofs().Len() != 1 {
 		t.Fatal("Event needs a data oneof")
@@ -216,6 +223,8 @@ var schemaCommands = []struct {
 	{"WIFI_STATUS", &protocolv1.Request{Params: &protocolv1.Request_WifiStatus{WifiStatus: &protocolv1.WifiStatusParams{}}}},
 	{"WIFI_DISCONNECT", &protocolv1.Request{Params: &protocolv1.Request_WifiDisconnect{WifiDisconnect: &protocolv1.WifiDisconnectParams{}}}},
 	{"UPGRADE", &protocolv1.Request{Params: &protocolv1.Request_Upgrade{Upgrade: &protocolv1.UpgradeParams{}}}},
+	{"GET_CRITICAL_FRAMES", &protocolv1.Request{Params: &protocolv1.Request_GetCriticalFrames{GetCriticalFrames: &protocolv1.GetCriticalFramesParams{}}}},
+	{"ACK_CRITICAL_FRAMES", &protocolv1.Request{Params: &protocolv1.Request_AckCriticalFrames{AckCriticalFrames: &protocolv1.AckCriticalFramesParams{}}}},
 }
 
 // Keep proto imported for the pointer assertion's documentation; MarshalParams

@@ -63,6 +63,10 @@ func CommandOf(req *Request) (string, proto.Message, error) {
 		return arm("WIFI_DISCONNECT", p.WifiDisconnect)
 	case *Request_Upgrade:
 		return arm("UPGRADE", p.Upgrade)
+	case *Request_GetCriticalFrames:
+		return arm("GET_CRITICAL_FRAMES", p.GetCriticalFrames)
+	case *Request_AckCriticalFrames:
+		return arm("ACK_CRITICAL_FRAMES", p.AckCriticalFrames)
 	default:
 		return "", nil, fmt.Errorf("request has no command")
 	}

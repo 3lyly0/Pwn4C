@@ -22,6 +22,8 @@ void cmd_set_mac(daemon_t *d, const char *id, const char *params);
 void cmd_reboot(daemon_t *d, const char *id);
 void cmd_get_diagnostics(daemon_t *d, const char *id);
 void cmd_get_handshakes(daemon_t *d, const char *id, const char *params);
+void cmd_get_critical_frames(daemon_t *d, const char *id, const char *params);
+void cmd_ack_critical_frames(daemon_t *d, const char *id, const char *params);
 void cmd_get_clients(daemon_t *d, const char *id, const char *params);
 void cmd_start_rogue_ap(daemon_t *d, const char *id, const char *params);
 void cmd_stop_rogue_ap(daemon_t *d, const char *id);

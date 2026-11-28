@@ -21,20 +21,24 @@ def main():
         ctrl = socket.create_connection(("127.0.0.1", 4444), 5)
         ctrl.settimeout(5)
 
+        pending = b""
+
         def send(obj):
+            nonlocal pending
             ctrl.sendall((json.dumps(obj) + "\n").encode())
-            buf = b""
-            while not buf.endswith(b"\n"):
-                chunk = ctrl.recv(4096)
-                if not chunk:
-                    break
-                buf += chunk
-            for line in buf.decode().splitlines():
-                msg = json.loads(line)
+            while True:
+                while b"\n" not in pending:
+                    chunk = ctrl.recv(65536)
+                    if not chunk:
+                        raise RuntimeError("closed")
+                    pending += chunk
+                line, _, pending = pending.partition(b"\n")
+                if not line.strip():
+                    continue
+                msg = json.loads(line.decode())
                 if msg.get("event"):
                     continue
                 return msg
-            raise RuntimeError("no reply")
 
         mon = send({"id": "m", "command": "START_MONITOR",
                     "params": {"channel": 6, "persist": True, "ttl_sec": 0}})
@@ -52,6 +56,7 @@ def main():
         time.sleep(0.3)
         ctrl = socket.create_connection(("127.0.0.1", 4444), 5)
         ctrl.settimeout(5)
+        pending = b""
         st = send({"id": "r", "command": "GET_STATUS", "params": {}})
         if st["data"]["state"] != "monitor" or not st["data"]["monitor_active"]:
             return fail("disconnect-persist got %s" % st["data"])

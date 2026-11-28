@@ -116,6 +116,10 @@ int ctrl_handle_line(daemon_t *d, const char *line)
         cmd_get_diagnostics(d, id);
     } else if (strcmp(cmd, "GET_HANDSHAKES") == 0) {
         cmd_get_handshakes(d, id, params);
+    } else if (strcmp(cmd, "GET_CRITICAL_FRAMES") == 0) {
+        cmd_get_critical_frames(d, id, params);
+    } else if (strcmp(cmd, "ACK_CRITICAL_FRAMES") == 0) {
+        cmd_ack_critical_frames(d, id, params);
     } else if (strcmp(cmd, "GET_CLIENTS") == 0) {
         cmd_get_clients(d, id, params);
     } else if (strcmp(cmd, "START_ROGUE_AP") == 0) {

@@ -888,6 +888,62 @@ Handshake : WPA*02*<mic>*<ap>*<sta>*<essid_hex>*<anonce>*<eapol>*<message_pair>
 MACs are 12 lowercase hex characters with no separators. A unit without an
 ESSID cannot be rendered: hashcat mode 22000 requires it.
 
+#### `GET_CRITICAL_FRAMES` / `ACK_CRITICAL_FRAMES` (Pwn4C extension)
+
+Raw EAPOL-Key frames, including an M1 that carries a PMKID, are copied into a
+32-slot ring at the moment `eapol_parse_frame` accepts them. The copy is the
+RadioTap frame the capture socket saw, capped at 320 bytes. A longer frame
+increments `dropped` and is not stored. A full ring refuses the new frame; it
+does not evict an unacked one.
+
+The ring is cleared by `START_MONITOR`. It is not cleared by `STOP_MONITOR`,
+by `GET_HANDSHAKES` `"reset": true`, or by the TCP client disconnecting.
+`monitor_persist` keeps the radio capturing into the same ring while the host
+is gone. On reconnect the host pulls and acks.
+
+`GET_CRITICAL_FRAMES` does not free slots. `limit` is clamped to 1..4 (omitted
+means 4). Slots are oldest seq first. `seq` starts at 1 for each monitor
+session.
+
+```json
+{
+  "id": "cmd-cf",
+  "command": "GET_CRITICAL_FRAMES",
+  "params": { "limit": 4 }
+}
+```
+
+`data.pending` is the unacked count. `data.returned` is this page. `data.dropped`
+is the cumulative number of frames that were not stored. `data.frames[]` has
+`seq`, `kind` (`pmkid` or `eapol`), `channel`, `frame_len`, and lowercase
+`frame_hex`.
+
+`ACK_CRITICAL_FRAMES` frees every stored slot with `seq <= through_seq`.
+`through_seq` 0 frees nothing. A missing or negative `through_seq` is
+`INVALID_PARAMS`. Repeating an ack is successful.
+
+While a client is connected the daemon also pushes one unacked frame per loop
+turn:
+
+```json
+{
+  "id": null,
+  "event": "CRITICAL_FRAME",
+  "data": {
+    "seq": 1,
+    "kind": "pmkid",
+    "channel": 6,
+    "frame_len": 161,
+    "frame_hex": "...",
+    "dropped": 0
+  }
+}
+```
+
+The event does not free the slot. A disconnect clears the pushed mark so the
+next client receives the events again. UDP `:5555` is still best-effort and is
+not an input to this ring.
+
 ---
 
 #### `GET_CLIENTS` (Pwn4C extension)

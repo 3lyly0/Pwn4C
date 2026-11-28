@@ -81,16 +81,23 @@ ctrl = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 ctrl.settimeout(5.0)
 ctrl.connect(('127.0.0.1', $CTRL_PORT))
 
-def send_cmd(cmd_obj):
-    ctrl.sendall((json.dumps(cmd_obj) + '\n').encode())
-    buf = b""
-    while not buf.endswith(b"\n"):
-        chunk = ctrl.recv(4096)
+pending = b""
+
+def read_one(timeout):
+    global pending
+    ctrl.settimeout(timeout)
+    while b"\n" not in pending:
+        chunk = ctrl.recv(65536)
         if not chunk:
-            break
-        buf += chunk
-    for line in buf.decode().splitlines():
-        msg = json.loads(line)
+            raise SystemExit("control connection closed")
+        pending += chunk
+    line, _, pending = pending.partition(b"\n")
+    return json.loads(line.decode())
+
+def send_cmd(cmd_obj):
+    ctrl.sendall((json.dumps(cmd_obj) + "\n").encode())
+    while True:
+        msg = read_one(5.0)
         if msg.get("event"):
             continue
         return msg
@@ -182,6 +189,37 @@ print("    [assert GET_HANDSHAKES: 1 PMKID + 1 M1+M2 pair: PASS]")
 hsr = send_cmd({"id": "cmd-hs-reset", "command": "GET_HANDSHAKES", "params": {"reset": True}})
 assert hsr["status"] == "ok" and hsr["data"]["count"] == 0, hsr
 print("    [assert GET_HANDSHAKES reset clears the table: PASS]")
+
+cf = None
+for _ in range(20):
+    cf = send_cmd({"id": "cmd-cf", "command": "GET_CRITICAL_FRAMES", "params": {"limit": 4}})
+    if cf.get("status") == "ok" and cf["data"]["pending"] >= 4:
+        break
+    time.sleep(0.1)
+assert cf["status"] == "ok", cf
+assert cf["data"]["pending"] == 4, cf
+assert cf["data"]["returned"] == 4, cf
+assert cf["data"]["dropped"] == 0, cf
+frames = cf["data"]["frames"]
+assert [f["seq"] for f in frames] == [1, 2, 3, 4], frames
+assert [f["kind"] for f in frames] == ["pmkid", "eapol", "eapol", "eapol"], frames
+assert frames[0]["frame_len"] == 161 and frames[0]["channel"] == 6, frames[0]
+assert frames[1]["frame_len"] == 139 and frames[2]["frame_len"] == 139 and frames[3]["frame_len"] == 139, frames
+for f in frames:
+    assert len(f["frame_hex"]) == f["frame_len"] * 2, f
+    assert f["frame_hex"] == f["frame_hex"].lower(), f
+    int(f["frame_hex"], 16)
+print("    [assert GET_CRITICAL_FRAMES: 1 PMKID + 3 EAPOL: PASS]")
+
+ack = send_cmd({"id": "cmd-cf-ack", "command": "ACK_CRITICAL_FRAMES", "params": {"through_seq": 4}})
+assert ack["status"] == "ok" and ack["data"]["acked_through"] == 4 and ack["data"]["pending"] == 0, ack
+again = send_cmd({"id": "cmd-cf-empty", "command": "GET_CRITICAL_FRAMES", "params": {}})
+assert again["status"] == "ok" and again["data"]["pending"] == 0 and again["data"]["frames"] == [], again
+print("    [assert ACK_CRITICAL_FRAMES frees the ring: PASS]")
+
+bad = send_cmd({"id": "cmd-cf-bad", "command": "ACK_CRITICAL_FRAMES", "params": {}})
+assert bad["status"] == "error" and bad["error"]["code"] == "INVALID_PARAMS", bad
+print("    [assert ACK_CRITICAL_FRAMES requires through_seq: PASS]")
 
 # 7b. Station inventory: mock mode feeds one client that probes for the AP's
 # SSID and associates, and one that only probes for a different network (the
@@ -307,19 +345,7 @@ unk = send_cmd({"id": "cmd-10", "command": "FROBNICATE", "params": {}})
 assert unk["status"] == "error" and unk["error"]["code"] == "INVALID_COMMAND"
 print("    [assert INVALID_COMMAND handling: PASS]")
 
-pending = b""
 side = []
-
-def read_one(timeout):
-    global pending
-    ctrl.settimeout(timeout)
-    while b"\n" not in pending:
-        chunk = ctrl.recv(4096)
-        if not chunk:
-            raise SystemExit("control connection closed")
-        pending += chunk
-    line, _, pending = pending.partition(b"\n")
-    return json.loads(line.decode())
 
 def cmd_until(obj, timeout=5.0):
     ctrl.sendall((json.dumps(obj) + "\n").encode())
@@ -450,6 +476,39 @@ both = cmd_until({"id": "cmd-up-both", "command": "UPGRADE", "params": {
 assert both["status"] == "error" and both["error"]["code"] == "ALREADY_RUNNING", both
 events_until_terminal("WIFI_CONNECT_PROGRESS")
 print("    [assert UPGRADE during WIFI_CONNECT is ALREADY_RUNNING: PASS]")
+
+monp = cmd_until({"id": "cmd-cf-persist", "command": "START_MONITOR",
+                  "params": {"channel": 6, "persist": True, "ttl_sec": 30}})
+assert monp["status"] == "ok", monp
+held = None
+for _ in range(20):
+    held = cmd_until({"id": "cmd-cf-held", "command": "GET_CRITICAL_FRAMES", "params": {"limit": 4}})
+    if held.get("status") == "ok" and held["data"]["pending"] >= 4:
+        break
+    time.sleep(0.1)
+assert held["data"]["pending"] == 4, held
+assert [f["seq"] for f in held["data"]["frames"]] == [1, 2, 3, 4], held
+ctrl.close()
+time.sleep(0.3)
+pending = b""
+side = []
+ctrl = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+ctrl.settimeout(5.0)
+ctrl.connect(("127.0.0.1", $CTRL_PORT))
+chal2 = cmd_until({"id": "cmd-cf-chal", "command": "GET_CHALLENGE", "params": {}})
+assert chal2["status"] == "ok", chal2
+sig2 = hmac.new(b"$TEST_PSK", chal2["data"]["nonce"].encode(), hashlib.sha256).hexdigest()
+auth2 = cmd_until({"id": "cmd-cf-auth", "command": "AUTH", "params": {"hmac": sig2}})
+assert auth2["status"] == "ok", auth2
+st2 = cmd_until({"id": "cmd-cf-st", "command": "GET_STATUS", "params": {}})
+assert st2["data"]["monitor_active"] is True and st2["data"]["monitor_persist"] is True, st2
+kept = cmd_until({"id": "cmd-cf-kept", "command": "GET_CRITICAL_FRAMES", "params": {"limit": 4}})
+assert kept["data"]["pending"] == 4, kept
+assert [f["seq"] for f in kept["data"]["frames"]] == [1, 2, 3, 4], kept
+assert kept["data"]["frames"][0]["kind"] == "pmkid", kept
+done = cmd_until({"id": "cmd-cf-done", "command": "ACK_CRITICAL_FRAMES", "params": {"through_seq": 4}})
+assert done["data"]["pending"] == 0 and done["data"]["acked_through"] == 4, done
+print("    [assert critical frames survive a persist disconnect: PASS]")
 
 ctrl.close()
 udp.close()

@@ -75,6 +75,11 @@ void mock_run(daemon_t *d)
         if (d->mock_op_step_ms < 0) { d->mock_op_step_ms = 0; }
     }
 
+    {
+        const char *drop_env = getenv("PWN4C_MOCK_UDP_DROP");
+        d->mock_udp_drop = (drop_env != NULL && drop_env[0] == '1' && drop_env[1] == '\0');
+    }
+
     util_log("mock", "mock mode active — no hardware ops");
 }
 

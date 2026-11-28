@@ -266,6 +266,7 @@ typedef struct {
 
     uint32_t     next_op_id;       /* 0 is never issued */
     int          mock_op_step_ms;  /* mock only; 0 = every tick */
+    bool         mock_udp_drop;    /* mock only; PWN4C_MOCK_UDP_DROP=1 discards UDP payloads */
 
     /* Signal flags (set by signal handler, read in main loop) */
     volatile int sig_term;
@@ -530,6 +531,11 @@ int      crit_copy_nth(int nth, uint32_t *seq, bool *pmkid, int *channel,
                        uint8_t *dst, uint16_t dst_cap, uint16_t *len);
 int      crit_copy_oldest_unpushed(uint32_t *seq, bool *pmkid, int *channel,
                                    uint8_t *dst, uint16_t dst_cap, uint16_t *len);
+
+/* critical/flush.c — NDJSON for the event, the pull, and the ack. */
+const char *crit_frames_json(int limit);
+const char *crit_ack_json(uint32_t through_seq);
+void        crit_flush(daemon_t *d);
 
 /* wifi_sta.c — managed station mode (WIFI_CONNECT / STATUS / DISCONNECT)   */
 typedef struct {

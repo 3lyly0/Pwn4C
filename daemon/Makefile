@@ -26,7 +26,7 @@ SRCS := main.c util.c json_parse.c \
         control/handlers_wifi.c control/handlers_rogue.c control/handlers_upgrade.c \
         control/handlers_meta.c \
         mock.c wifi_scan.c wifi_sta.c wifi/sta_fsm.c beacon_parse.c \
-        eapol_parse.c handshake.c critical/eapol_ring.c client_parse.c clients.c rogue_ap.c \
+        eapol_parse.c handshake.c critical/eapol_ring.c critical/flush.c client_parse.c clients.c rogue_ap.c \
         ops/hop.c ops/deadman.c ops/upgrade_fsm.c
 
 OBJS := $(SRCS:.c=.o)

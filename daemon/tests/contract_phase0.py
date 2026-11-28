@@ -39,6 +39,7 @@ class Daemon:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(0.4)
         self.ctrl = None
+        self.pending = b""
 
     def close(self):
         if self.ctrl:
@@ -55,21 +56,23 @@ class Daemon:
     def connect(self):
         self.ctrl = socket.create_connection(("127.0.0.1", 4444), 5)
         self.ctrl.settimeout(5)
+        self.pending = b""
 
     def send(self, obj):
         self.ctrl.sendall((json.dumps(obj) + "\n").encode())
-        buf = b""
-        while not buf.endswith(b"\n"):
-            chunk = self.ctrl.recv(4096)
-            if not chunk:
-                raise ConnectionError("closed")
-            buf += chunk
-        for line in buf.decode().splitlines():
-            msg = json.loads(line)
+        while True:
+            while b"\n" not in self.pending:
+                chunk = self.ctrl.recv(65536)
+                if not chunk:
+                    raise ConnectionError("closed")
+                self.pending += chunk
+            line, _, self.pending = self.pending.partition(b"\n")
+            if not line.strip():
+                continue
+            msg = json.loads(line.decode())
             if msg.get("event"):
                 continue
             return msg
-        raise ConnectionError("no reply")
 
 def bind_stream():
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

@@ -414,6 +414,7 @@ int main(int argc, char *argv[])
             }
         }
 
+        crit_flush(&g_daemon);
         sta_fsm_tick(&g_daemon);
         upgrade_fsm_tick(&g_daemon);
     }
