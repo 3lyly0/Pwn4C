@@ -29,6 +29,7 @@ SRCS := main.c util.c json_parse.c \
         mock.c wifi_scan.c wifi_sta.c wifi/sta_fsm.c beacon_parse.c \
         eapol_parse.c handshake.c critical/eapol_ring.c critical/flush.c client_parse.c clients.c rogue_ap.c \
         ops/hop.c ops/deadman.c ops/upgrade_fsm.c \
+        third_party/monocypher/monocypher.c crypto/ed25519_verify.c \
         third_party/nanopb/pb_common.c third_party/nanopb/pb_encode.c \
         third_party/nanopb/pb_decode.c third_party/nanopb/control.pb.c
 
@@ -47,6 +48,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMON_CFLAGS := -std=c99 -Wall -Wextra -Werror -Os \
                  -ffunction-sections -fdata-sections -I. -Iinclude -Ithird_party/nanopb \
                  -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L \
+                 -DMONOCYPHER_CUSTOM_HASH=0 \
                  -DDAEMON_VERSION=\"$(VERSION)\"
 
 COMMON_LDFLAGS := -Wl,--gc-sections
@@ -121,7 +123,12 @@ $(HOP_TEST_BIN): tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadma
 		radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
 		util.c util/run_exec.c
 
+# ── OTA signature tests ───────────────────────────────────────────────────── #
+test_ota_sig: tests/test_ota_sig.c crypto/ed25519_verify.c \
+              third_party/monocypher/monocypher.c
+	$(CC_NATIVE) $(CFLAGS_NATIVE) -I. -Itests $^ -o $@
+
 # ── Clean ─────────────────────────────────────────────────────────────────── #
 clean:
-	rm -f $(OBJS) pwn4cd pwn4cd-mips $(TEST_BIN) $(HOP_TEST_BIN)
+	rm -f $(OBJS) pwn4cd pwn4cd-mips $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig
 	@echo "[clean] done"

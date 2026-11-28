@@ -1,0 +1,16 @@
+Monocypher vendored copy
+========================
+
+Source:  https://github.com/LoupVaillant/Monocypher
+Version: 4.0.2
+Commit:  0d85f98c9d9b0227e42cf795cb527dff372b40a4
+Files:   monocypher.c, monocypher.h, LICENSE
+
+Only the portable single-file distribution (src/monocypher.c and
+src/monocypher.h) is vendored. The optional modules under src/optional
+are not included.
+
+License: dual-licensed BSD-2-Clause OR CC0-1.0. See LICENSE for the
+verbatim upstream text.
+
+Used by: daemon/crypto/ed25519_verify.c (Ed25519 signature verification).
