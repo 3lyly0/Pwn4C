@@ -165,6 +165,38 @@ def deadman_persist(ttl, name, want_monitor):
         udp.close()
         d.close()
 
+def hot_path_purity():
+    """Verify that hot-path C files do not contain sh -c, system(, popen(, or util_run_cmd."""
+    hot_files = glob.glob(os.path.join(ROOT, "radio", "*.c"))
+    hot_files += glob.glob(os.path.join(ROOT, "ops", "*.c"))
+    hot_files += glob.glob(os.path.join(ROOT, "capture", "*.c"))
+    hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_monitor.c"))
+    hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_inject.c"))
+    hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_radio.c"))
+
+    forbidden = ["sh -c", "system(", "popen(", "util_run_cmd("]
+    violations = []
+
+    for fpath in hot_files:
+        # Skip detect.c: it has documented cold-path shell uses
+        if os.path.basename(fpath) == "detect.c":
+            continue
+        # Skip fallback_exec.c: it defines iw_run (cold path) and iw_run_argv (hot path)
+        if os.path.basename(fpath) == "fallback_exec.c":
+            continue
+
+        with open(fpath, encoding="utf-8") as f:
+            text = f.read()
+            for token in forbidden:
+                if token in text:
+                    violations.append((fpath, token))
+
+    if violations:
+        for fpath, token in violations:
+            say("FAIL", "hot-path-purity", "%s contains %s" % (fpath, token))
+        return False
+    return say("PASS", "hot-path-purity")
+
 def main():
     ok = True
     ok = hop_owner() and ok
@@ -172,6 +204,7 @@ def main():
     ok = deadman_stream() and ok
     ok = deadman_persist(30, "deadman-persist-ttl", True) and ok
     ok = deadman_persist(0, "deadman-persist-no-ttl", False) and ok
+    ok = hot_path_purity() and ok
     return 0 if ok else 1
 
 if __name__ == "__main__":
