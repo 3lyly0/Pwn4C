@@ -20,7 +20,11 @@ import (
 // and flashes it with sysupgrade. The drone reboots when the response has
 // been delivered — the connection drops right after.
 func (c *ControlClient) Upgrade(ctx context.Context, imageURL string, sizeBytes int64, sha256Hex string) error {
-	url, sum, size := imageURL, sha256Hex, sizeBytes
+	if sizeBytes > int64(^uint32(0)>>1) || sizeBytes < int64(-1<<31) {
+		return fmt.Errorf("image size %d out of int32 range", sizeBytes)
+	}
+	size := int32(sizeBytes)
+	url, sum := imageURL, sha256Hex
 	resp, err := c.Do(ctx, &protocolv1.Request{
 		Params: &protocolv1.Request_Upgrade{Upgrade: &protocolv1.UpgradeParams{
 			Url:    &url,

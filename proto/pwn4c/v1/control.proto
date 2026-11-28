@@ -134,7 +134,7 @@ message WifiStatusParams {}
 message WifiDisconnectParams {}
 message UpgradeParams {
   optional string sha256 = 1;
-  optional int64 size = 2;
+  optional int32 size = 2;
   optional string url = 3;
 }
 

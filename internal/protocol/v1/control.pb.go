@@ -1672,7 +1672,7 @@ func (*WifiDisconnectParams) Descriptor() ([]byte, []int) {
 type UpgradeParams struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sha256        *string                `protobuf:"bytes,1,opt,name=sha256,proto3,oneof" json:"sha256,omitempty"`
-	Size          *int64                 `protobuf:"varint,2,opt,name=size,proto3,oneof" json:"size,omitempty"`
+	Size          *int32                 `protobuf:"varint,2,opt,name=size,proto3,oneof" json:"size,omitempty"`
 	Url           *string                `protobuf:"bytes,3,opt,name=url,proto3,oneof" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1715,7 +1715,7 @@ func (x *UpgradeParams) GetSha256() string {
 	return ""
 }
 
-func (x *UpgradeParams) GetSize() int64 {
+func (x *UpgradeParams) GetSize() int32 {
 	if x != nil && x.Size != nil {
 		return *x.Size
 	}
@@ -4311,7 +4311,7 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\x14WifiDisconnectParams\"x\n" +
 	"\rUpgradeParams\x12\x1b\n" +
 	"\x06sha256\x18\x01 \x01(\tH\x00R\x06sha256\x88\x01\x01\x12\x17\n" +
-	"\x04size\x18\x02 \x01(\x03H\x01R\x04size\x88\x01\x01\x12\x15\n" +
+	"\x04size\x18\x02 \x01(\x05H\x01R\x04size\x88\x01\x01\x12\x15\n" +
 	"\x03url\x18\x03 \x01(\tH\x02R\x03url\x88\x01\x01B\t\n" +
 	"\a_sha256B\a\n" +
 	"\x05_sizeB\x06\n" +

@@ -107,6 +107,18 @@ func TestMarshalOmitsEmptyAndKeepsZero(t *testing.T) {
 	if string(raw) != `{"count":1,"frame_hex":"aabb","interval_ms":0}` {
 		t.Fatalf("inject = %s", raw)
 	}
+
+	raw, err = MarshalParams(&protocolv1.UpgradeParams{
+		Url:    str("http://127.0.0.1/img"),
+		Size:   i32(1048576),
+		Sha256: str("ab"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{"sha256":"ab","size":1048576,"url":"http://127.0.0.1/img"}` {
+		t.Fatalf("upgrade = %s", raw)
+	}
 }
 
 func TestStatusFieldNames(t *testing.T) {
