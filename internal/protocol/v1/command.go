@@ -1,8 +1,10 @@
 package protocolv1
 
 import (
+	"bytes"
 	"fmt"
 
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -77,4 +79,157 @@ func arm(command string, params proto.Message) (string, proto.Message, error) {
 		return "", nil, fmt.Errorf("%s params message is nil", command)
 	}
 	return command, params, nil
+}
+
+// CommandName returns the command string for the selected params arm.
+func CommandName(req *Request) (string, error) {
+	name, _, err := CommandOf(req)
+	return name, err
+}
+
+// RequestFor builds a Request with the named command and the JSON params
+// decoded into the matching params message. An unknown command name, or one
+// that has no params arm, returns an empty Request (FROBNICATE).
+func RequestFor(command string, paramsJSON []byte, id string) (*Request, error) {
+	req := &Request{Id: id}
+	if command == "FROBNICATE" || command == "" {
+		return req, nil
+	}
+	msg, err := newParams(command)
+	if err != nil {
+		return nil, err
+	}
+	trimmed := bytes.TrimSpace(paramsJSON)
+	if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("{}")) && !bytes.Equal(trimmed, []byte("null")) {
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: false}).Unmarshal(trimmed, msg); err != nil {
+			return nil, err
+		}
+	}
+	if err := setParams(req, command, msg); err != nil {
+		return nil, err
+	}
+	return req, nil
+}
+
+func newParams(command string) (proto.Message, error) {
+	switch command {
+	case "GET_CHALLENGE":
+		return &GetChallengeParams{}, nil
+	case "AUTH":
+		return &AuthParams{}, nil
+	case "GET_STATUS":
+		return &GetStatusParams{}, nil
+	case "START_MONITOR":
+		return &StartMonitorParams{}, nil
+	case "STOP_MONITOR":
+		return &StopMonitorParams{}, nil
+	case "RESTORE_NORMAL":
+		return &RestoreNormalParams{}, nil
+	case "SET_CHANNEL":
+		return &SetChannelParams{}, nil
+	case "SET_FILTER":
+		return &SetFilterParams{}, nil
+	case "HOP_START":
+		return &HopStartParams{}, nil
+	case "HOP_STOP":
+		return &HopStopParams{}, nil
+	case "SEND_INJECTION":
+		return &SendInjectionParams{}, nil
+	case "SET_TX_POWER":
+		return &SetTxPowerParams{}, nil
+	case "SET_MAC":
+		return &SetMacParams{}, nil
+	case "REBOOT":
+		return &RebootParams{}, nil
+	case "GET_DIAGNOSTICS":
+		return &GetDiagnosticsParams{}, nil
+	case "GET_HANDSHAKES":
+		return &GetHandshakesParams{}, nil
+	case "GET_CLIENTS":
+		return &GetClientsParams{}, nil
+	case "START_ROGUE_AP":
+		return &StartRogueApParams{}, nil
+	case "STOP_ROGUE_AP":
+		return &StopRogueApParams{}, nil
+	case "GET_ROGUE_AP":
+		return &GetRogueApParams{}, nil
+	case "WIFI_SCAN":
+		return &WifiScanParams{}, nil
+	case "WIFI_CONNECT":
+		return &WifiConnectParams{}, nil
+	case "WIFI_STATUS":
+		return &WifiStatusParams{}, nil
+	case "WIFI_DISCONNECT":
+		return &WifiDisconnectParams{}, nil
+	case "UPGRADE":
+		return &UpgradeParams{}, nil
+	case "GET_CRITICAL_FRAMES":
+		return &GetCriticalFramesParams{}, nil
+	case "ACK_CRITICAL_FRAMES":
+		return &AckCriticalFramesParams{}, nil
+	default:
+		return nil, fmt.Errorf("unknown command %s", command)
+	}
+}
+
+func setParams(req *Request, command string, msg proto.Message) error {
+	switch command {
+	case "GET_CHALLENGE":
+		req.Params = &Request_GetChallenge{GetChallenge: msg.(*GetChallengeParams)}
+	case "AUTH":
+		req.Params = &Request_Auth{Auth: msg.(*AuthParams)}
+	case "GET_STATUS":
+		req.Params = &Request_GetStatus{GetStatus: msg.(*GetStatusParams)}
+	case "START_MONITOR":
+		req.Params = &Request_StartMonitor{StartMonitor: msg.(*StartMonitorParams)}
+	case "STOP_MONITOR":
+		req.Params = &Request_StopMonitor{StopMonitor: msg.(*StopMonitorParams)}
+	case "RESTORE_NORMAL":
+		req.Params = &Request_RestoreNormal{RestoreNormal: msg.(*RestoreNormalParams)}
+	case "SET_CHANNEL":
+		req.Params = &Request_SetChannel{SetChannel: msg.(*SetChannelParams)}
+	case "SET_FILTER":
+		req.Params = &Request_SetFilter{SetFilter: msg.(*SetFilterParams)}
+	case "HOP_START":
+		req.Params = &Request_HopStart{HopStart: msg.(*HopStartParams)}
+	case "HOP_STOP":
+		req.Params = &Request_HopStop{HopStop: msg.(*HopStopParams)}
+	case "SEND_INJECTION":
+		req.Params = &Request_SendInjection{SendInjection: msg.(*SendInjectionParams)}
+	case "SET_TX_POWER":
+		req.Params = &Request_SetTxPower{SetTxPower: msg.(*SetTxPowerParams)}
+	case "SET_MAC":
+		req.Params = &Request_SetMac{SetMac: msg.(*SetMacParams)}
+	case "REBOOT":
+		req.Params = &Request_Reboot{Reboot: msg.(*RebootParams)}
+	case "GET_DIAGNOSTICS":
+		req.Params = &Request_GetDiagnostics{GetDiagnostics: msg.(*GetDiagnosticsParams)}
+	case "GET_HANDSHAKES":
+		req.Params = &Request_GetHandshakes{GetHandshakes: msg.(*GetHandshakesParams)}
+	case "GET_CLIENTS":
+		req.Params = &Request_GetClients{GetClients: msg.(*GetClientsParams)}
+	case "START_ROGUE_AP":
+		req.Params = &Request_StartRogueAp{StartRogueAp: msg.(*StartRogueApParams)}
+	case "STOP_ROGUE_AP":
+		req.Params = &Request_StopRogueAp{StopRogueAp: msg.(*StopRogueApParams)}
+	case "GET_ROGUE_AP":
+		req.Params = &Request_GetRogueAp{GetRogueAp: msg.(*GetRogueApParams)}
+	case "WIFI_SCAN":
+		req.Params = &Request_WifiScan{WifiScan: msg.(*WifiScanParams)}
+	case "WIFI_CONNECT":
+		req.Params = &Request_WifiConnect{WifiConnect: msg.(*WifiConnectParams)}
+	case "WIFI_STATUS":
+		req.Params = &Request_WifiStatus{WifiStatus: msg.(*WifiStatusParams)}
+	case "WIFI_DISCONNECT":
+		req.Params = &Request_WifiDisconnect{WifiDisconnect: msg.(*WifiDisconnectParams)}
+	case "UPGRADE":
+		req.Params = &Request_Upgrade{Upgrade: msg.(*UpgradeParams)}
+	case "GET_CRITICAL_FRAMES":
+		req.Params = &Request_GetCriticalFrames{GetCriticalFrames: msg.(*GetCriticalFramesParams)}
+	case "ACK_CRITICAL_FRAMES":
+		req.Params = &Request_AckCriticalFrames{AckCriticalFrames: msg.(*AckCriticalFramesParams)}
+	default:
+		return fmt.Errorf("unknown command %s", command)
+	}
+	return nil
 }

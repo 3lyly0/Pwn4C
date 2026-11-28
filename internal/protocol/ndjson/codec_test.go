@@ -173,6 +173,16 @@ func TestEveryDaemonCommandIsInTheSchema(t *testing.T) {
 			t.Fatalf("%s params message is nil", c.name)
 		}
 	}
+	for _, c := range schemaCommands {
+		req, err := protocolv1.RequestFor(c.name, []byte("{}"), "id")
+		if err != nil {
+			t.Fatalf("%s: RequestFor: %v", c.name, err)
+		}
+		name, err := protocolv1.CommandName(req)
+		if err != nil || name != c.name {
+			t.Fatalf("%s: CommandName = %s, %v", c.name, name, err)
+		}
+	}
 	mainSrc, err := os.ReadFile(filepath.Join("..", "..", "..", "daemon", "main.c"))
 	if err != nil {
 		t.Fatal(err)
