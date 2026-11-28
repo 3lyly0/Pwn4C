@@ -4,9 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
-
-	"github.com/3lyly0/Pwn4C/internal/drone"
 )
 
 func (s *shellState) doConnect() {
@@ -40,34 +37,8 @@ func (s *shellState) doConnect() {
 		fmt.Printf("[*] '%s' is not visible in the air — the drone will scan for it by name.\n", ssid)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
-	defer cancel()
-	op, err := s.client.WifiConnect(ctx, ssid, password, "", "", true)
-	if err != nil {
-		fmt.Printf("[!] Connect failed: %v\n", err)
-		return
-	}
-	if err := s.client.WaitWifiConnect(ctx, op.OpID, func(p drone.WifiConnectProgress) {
-		fmt.Printf("[*] %s (%d%%)\n", p.State, p.ProgressPct)
-	}); err != nil {
-		fmt.Printf("[!] Connect failed: %v\n", err)
-		return
-	}
-
-	fmt.Println("[*] Waiting for association (up to 45s)...")
-	deadline := time.Now().Add(45 * time.Second)
-	for time.Now().Before(deadline) {
-		st, err := s.client.WifiStatus(context.Background())
-		if err == nil && st.Connected {
-			fmt.Printf("[+] Joined '%s' — IP: %s (channel %d)\n", st.SSID, st.IP, st.Channel)
-			if st.Sharing {
-				fmt.Println("[+] LAN sharing active: hosts on 192.168.4.0/24 have internet via the drone.")
-			}
-			return
-		}
-		time.Sleep(2 * time.Second)
-	}
-	fmt.Println("[!] Association timed out. Check the password and retry; 'wifi' shows the current state.")
+	s.startWifiConnect(ssid, password, hidden)
+	return
 }
 
 func (s *shellState) doWifiStatus() {

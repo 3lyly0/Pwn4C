@@ -58,6 +58,15 @@ func (s *shellState) doListen(deauth bool) {
 		outPath = defName
 	}
 
+	if !deauth {
+		ttl := 0
+		if s.listenPersist {
+			ttl = 3600
+		}
+		s.startMonitor(channel, bssid, outPath, s.listenPersist, ttl)
+		return
+	}
+
 	if deauth {
 		count := 25
 		fmt.Printf("[*] Deauth frame count (empty = %d): ", count)
@@ -171,37 +180,6 @@ func (s *shellState) doListen(deauth bool) {
 		fmt.Println("    wireshark -r " + outPath + "   (filter: eapol || wlan.fc.type_subtype == 0x0c)")
 		return
 	}
-
-	// Plain listen
-	receiver, frames := s.startReceiver(outPath)
-	fmt.Printf("[+] Entering monitor mode on channel %d", channel)
-	if bssid != "" {
-		fmt.Printf(" (BSSID filter %s)", bssid)
-	}
-	fmt.Println()
-	if err := s.client.StartMonitor(context.Background(), channel); err != nil {
-		receiver.Close()
-		fmt.Printf("[!] Failed to start monitor: %v\n", err)
-		return
-	}
-	if bssid != "" {
-		if err := s.client.SetFilter(context.Background(), false, bssid); err != nil {
-			fmt.Printf("[!] Warning: BPF filter failed: %v\n", err)
-		}
-	} else if err := s.client.SetFilter(context.Background(), false, ""); err != nil {
-		fmt.Printf("[!] Warning: failed to clear inherited BPF filter: %v\n", err)
-	}
-	fmt.Printf("    Capturing %s -> %s\n", label, outPath)
-	fmt.Println("    Press Ctrl+C to stop.")
-
-	s.ops.WaitForInterrupt()
-
-	fmt.Println("\n[*] Stopping capture...")
-	receiver.Close()
-	_ = s.client.SetFilter(context.Background(), false, "")
-	s.stopMonitorQuietly()
-	fmt.Printf("[+] Capture saved: %s\n", outPath)
-	reportCapture(frames.Load())
 }
 
 // doHarvest captures a crackable handshake or PMKID and writes a hashcat 22000
@@ -262,63 +240,8 @@ func (s *shellState) doHarvest() {
 		outPath = "hs.hc22000"
 	}
 
-	st, err := s.client.GetStatus(context.Background())
-	if err != nil {
-		fmt.Printf("[!] %v\n", err)
-		return
-	}
-
-	weStarted := false
-	switch {
-	case !st.MonitorActive:
-		if err := s.client.StartMonitor(context.Background(), channel); err != nil {
-			fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
-			return
-		}
-		weStarted = true
-	default:
-		if st.Channel != channel {
-			if err := s.client.SetChannel(context.Background(), channel); err != nil {
-				fmt.Printf("[!] Failed to switch channel: %v\n", err)
-				return
-			}
-		}
-		// START_MONITOR clears the table; a channel switch does not, and a
-		// running session may already hold units from an earlier run.
-		if _, err := s.client.GetHandshakes(context.Background(), 0, true); err != nil {
-			fmt.Printf("[!] Warning: failed to reset the handshake table: %v\n", err)
-		}
-	}
-
-	// A BSSID filter from an earlier listen session survives a monitor restart
-	// inside the daemon. Clear it so beacons from every AP are seen: the ESSID
-	// is required to build the hashcat line.
-	if err := s.client.SetFilter(context.Background(), false, ""); err != nil {
-		fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
-	}
-
-	if kick {
-		fmt.Println("[*] Using a broadcast deauth — clients that ignore it will not re-handshake.")
-		s.ops.RunHarvestDeauth(s.client, bssid, "ff:ff:ff:ff:ff:ff", channel, 5)
-	}
-
-	fmt.Println("[*] Handshake bytes come from the TCP critical-frame channel. UDP :5555 is best-effort PCAP only.")
-	units := s.ops.CollectHandshakes(s.client, channel, bssid, timeout, false)
-
-	// Only restore the radio if this action started the monitor session: a
-	// session the operator already had running stays up.
-	if weStarted {
-		s.stopMonitorQuietly()
-	}
-
-	if len(units) == 0 {
-		fmt.Println("[!] No handshake captured.")
-		s.ops.PrintHarvestHints()
-		return
-	}
-	if err := s.ops.WriteHarvest(units, outPath); err != nil {
-		fmt.Printf("[!] %v\n", err)
-	}
+	s.startHarvest(channel, bssid, outPath, timeout, kick)
+	return
 }
 
 // doClients inventories the stations around the selected network (or a channel

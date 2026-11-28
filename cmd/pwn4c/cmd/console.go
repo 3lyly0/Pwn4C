@@ -15,8 +15,9 @@ var (
 )
 
 var shellCmd = &cobra.Command{
-	Use:   "shell [target_ip]",
-	Short: "Interactive menu for everything the drone can do, in one session",
+	Use:     "shell [target_ip]",
+	Aliases: []string{"console"},
+	Short:   "Interactive menu for everything the drone can do, in one session",
 	Long: `Opens a single control session and drives the whole drone from a numbered
 menu — survey networks, pick one, join it, listen to it, deauth it, harvest its
 handshake — without juggling separate commands and reconnects.

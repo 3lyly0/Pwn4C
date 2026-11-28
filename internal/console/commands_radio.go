@@ -117,22 +117,8 @@ func (s *shellState) doHop(arg string) {
 		}
 		channels = parsed
 	}
-	st, err := s.client.GetStatus(context.Background())
-	if err != nil {
-		fmt.Printf("[!] %v\n", err)
-		return
-	}
-	if !st.MonitorActive {
-		if err := s.client.StartMonitor(context.Background(), channels[0]); err != nil {
-			fmt.Printf("[!] Failed to start monitor: %v\n", err)
-			return
-		}
-	}
-	if err := s.client.StartHop(context.Background(), channels, 250); err != nil {
-		fmt.Printf("[!] %v\n", err)
-		return
-	}
-	fmt.Printf("[+] Hopping across %v (250ms dwell). 'stop' ends it.\n", channels)
+	s.startHop(channels, 250)
+	return
 }
 
 func (s *shellState) doPower(arg string) {

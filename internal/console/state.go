@@ -3,6 +3,7 @@ package console
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -19,12 +20,23 @@ type shellNet struct {
 }
 
 type shellState struct {
-	client   *drone.ControlClient
-	target   string
-	in       *bufio.Reader
-	nets     []drone.WirelessNetwork
-	selected *shellNet
-	ops      Ops
+	client        *drone.ControlClient
+	target        string
+	in            *bufio.Reader
+	nets          []drone.WirelessNetwork
+	selected      *shellNet
+	ops           Ops
+	jobs          *Manager
+	out           io.Writer
+	listenPersist bool
+}
+
+func (s *shellState) printf(format string, args ...any) {
+	if s.out == nil {
+		fmt.Printf(format, args...)
+		return
+	}
+	fmt.Fprintf(s.out, format, args...)
 }
 
 // readLine returns one input line without its terminator.

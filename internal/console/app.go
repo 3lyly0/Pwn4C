@@ -28,7 +28,11 @@ const shellMenu = `
  14) hop          hop across channels (default 1,6,11)
  15) power        set TX power (1-20 dBm)
  16) reboot       reboot the drone
-  q) quit
+ 17) jobs         list background jobs
+ 18) attach       follow a job log (Ctrl+C detaches)
+ 19) kill         cancel a background job
+     upgrade      flash a sysupgrade image in the background
+     monitor      same as listen
 
 `
 
@@ -88,6 +92,7 @@ func (s *shellState) dispatch(line string) bool {
 	case "6", "leave":
 		s.doLeave()
 	case "7", "listen":
+		s.listenPersist = strings.EqualFold(strings.TrimSpace(arg), "persist")
 		s.doListen(false)
 	case "8", "deauth":
 		s.doListen(true)
@@ -107,6 +112,17 @@ func (s *shellState) dispatch(line string) bool {
 		s.doPower(arg)
 	case "16", "reboot":
 		s.doReboot()
+	case "17", "jobs":
+		s.doJobs()
+	case "18", "attach":
+		s.doAttach(arg)
+	case "19", "kill":
+		s.doKill(arg)
+	case "upgrade":
+		s.doUpgrade()
+	case "monitor":
+		s.listenPersist = strings.EqualFold(strings.TrimSpace(arg), "persist")
+		s.doListen(false)
 	case "menu", "help", "h", "?":
 		// the menu prints every round already
 	case "q", "quit", "exit":
@@ -161,6 +177,7 @@ func Run(client *drone.ControlClient, target string, in *bufio.Reader, ops Ops) 
 		target: target,
 		in:     in,
 		ops:    ops,
+		jobs:   NewManager(),
 	}
 	s.run()
 }
