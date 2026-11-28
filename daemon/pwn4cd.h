@@ -69,6 +69,11 @@
 #define OTA_PUBKEY_HEX_LEN      64
 #define OTA_PUBKEY_PATH_DEFAULT "/etc/pwn4c/ota.pub"
 
+/* Hot-swap support: saved argv for re-exec after a daemon upgrade. */
+#define SELF_BIN_DEFAULT "/usr/sbin/pwn4cd"
+#define SELF_BIN_ENV     "PWN4C_SELF_BIN"
+#define SELF_ARGV_MAX    64
+
 /* Max channels in the 2.4 GHz band */
 #define CHAN_MIN            1
 #define CHAN_MAX            13
@@ -275,6 +280,11 @@ typedef struct {
     uint32_t     next_op_id;       /* 0 is never issued */
     int          mock_op_step_ms;  /* mock only; 0 = every tick */
     bool         mock_udp_drop;    /* mock only; PWN4C_MOCK_UDP_DROP=1 discards UDP payloads */
+
+    /* Hot-swap support: original argv and own binary path. */
+    int          orig_argc;
+    char       **orig_argv;
+    char         self_bin[256];
 
     /* Signal flags (set by signal handler, read in main loop) */
     volatile int sig_term;

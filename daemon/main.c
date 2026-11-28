@@ -74,6 +74,14 @@ int main(int argc, char *argv[])
 
     /* ── Initialize daemon state ────────────────────────────────────────── */
     memset(&g_daemon, 0, sizeof(g_daemon));
+    {
+        const char *env_bin = getenv(SELF_BIN_ENV);
+        (void)snprintf(g_daemon.self_bin, sizeof(g_daemon.self_bin),
+                       "%s",
+                       (env_bin && env_bin[0]) ? env_bin : SELF_BIN_DEFAULT);
+        g_daemon.orig_argc = argc;
+        g_daemon.orig_argv = argv;
+    }
     g_daemon.ring_buf          = g_ring;
     g_daemon.ring_head         = 0;
     g_daemon.ring_tail         = 0;
