@@ -428,10 +428,15 @@ int radio_set_channel(daemon_t *d, int channel)
 #endif
 
     if (r != 0) {
-        /* Fallback to iw */
-        r = iw_run("iw dev %s set channel %d HT20", d->wlan_iface, channel);
+        /* Fallback to iw (argv, no shell) */
+        char ch_str[16];
+        char *args_ht20[] = {"iw", "dev", d->wlan_iface, "set", "channel", ch_str, "HT20", NULL};
+        char *args_plain[] = {"iw", "dev", d->wlan_iface, "set", "channel", ch_str, NULL};
+
+        (void)snprintf(ch_str, sizeof(ch_str), "%d", channel);
+        r = iw_run_argv(args_ht20);
         if (r != 0) {
-            r = iw_run("iw dev %s set channel %d", d->wlan_iface, channel);
+            r = iw_run_argv(args_plain);
             if (r != 0) {
                 util_log("radio", "channel switch to %d failed: %d", channel, r);
                 return -1;

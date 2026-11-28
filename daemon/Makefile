@@ -111,11 +111,11 @@ $(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c capture.c beacon
 
 $(HOP_TEST_BIN): tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c \
 		radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
-		util.c pwn4cd.h include/pwn4cd/radio.h
+		util.c util/run_exec.c pwn4cd.h include/pwn4cd/radio.h
 	$(CC_NATIVE) $(CFLAGS_NATIVE) $(LDFLAGS_NATIVE) -I. -o $@ \
 		tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c \
 		radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
-		util.c
+		util.c util/run_exec.c
 
 # ── Clean ─────────────────────────────────────────────────────────────────── #
 clean:
