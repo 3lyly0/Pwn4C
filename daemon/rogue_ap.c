@@ -57,6 +57,14 @@ static void rogue_hex(const uint8_t *in, size_t len, char *out)
     out[len * 2] = '\0';
 }
 
+static void rogue_copy_str(char *dst, size_t cap, const char *src)
+{
+    size_t i;
+    if (!src) { src = ""; }
+    for (i = 0; i + 1u < cap && src[i] != '\0'; i++) { dst[i] = src[i]; }
+    dst[i] = '\0';
+}
+
 static int rogue_write_file(const char *path, const char *content)
 {
     FILE   *f;
@@ -502,6 +510,48 @@ const char *rogue_report(daemon_t *d)
         d->rogue.monitor_active ? "true" : "false");
 
     return s_report;
+}
+
+void rogue_fill(daemon_t *d, pwn4c_v1_RogueApData *out)
+{
+    char    bssid_s[18];
+    int64_t uptime_sec = 0;
+
+    if (!out) { return; }
+    *out = (pwn4c_v1_RogueApData)pwn4c_v1_RogueApData_init_zero;
+
+    if (!d || !d->rogue.active) {
+        out->active = false;
+        return;
+    }
+
+    if (d->mock_mode) {
+        d->rogue.clients = cl_tracked_count();
+    } else {
+        rogue_refresh_clients(d);
+    }
+
+    if (d->rogue.start_ms > 0) {
+        uptime_sec = (util_monotonic_ms() - d->rogue.start_ms) / 1000;
+        if (uptime_sec < 0) { uptime_sec = 0; }
+    }
+
+    util_mac_to_str(d->rogue.bssid, bssid_s, sizeof(bssid_s));
+
+    out->active = true;
+    rogue_copy_str(out->ssid, sizeof(out->ssid), d->rogue.ssid);
+    rogue_copy_str(out->bssid, sizeof(out->bssid), bssid_s);
+    out->channel = d->rogue.channel;
+    out->hidden = d->rogue.hidden;
+    rogue_copy_str(out->security, sizeof(out->security),
+                   d->rogue.wpa ? "wpa2-psk" : "open");
+    rogue_copy_str(out->interface, sizeof(out->interface), ROGUE_IFACE);
+    rogue_copy_str(out->ip, sizeof(out->ip), ROGUE_IP);
+    out->clients = d->rogue.clients;
+    out->uptime_sec = uptime_sec;
+    out->hostapd = d->rogue.hostapd;
+    out->dnsmasq = d->rogue.dnsmasq;
+    out->monitor_active = d->rogue.monitor_active;
 }
 
 const char *rogue_error(void)

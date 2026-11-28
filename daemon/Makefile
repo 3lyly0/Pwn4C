@@ -21,13 +21,16 @@ SRCS := main.c util.c json_parse.c \
         radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
         capture.c stream.c \
         discovery.c \
-        control/listen.c control/dispatch.c control/auth.c control/encode_json.c \
+        control/listen.c control/dispatch.c control/auth.c \
+        control/frame.c control/encode_pb.c \
         control/handlers_monitor.c control/handlers_inject.c control/handlers_radio.c \
         control/handlers_wifi.c control/handlers_rogue.c control/handlers_upgrade.c \
         control/handlers_meta.c \
         mock.c wifi_scan.c wifi_sta.c wifi/sta_fsm.c beacon_parse.c \
         eapol_parse.c handshake.c critical/eapol_ring.c critical/flush.c client_parse.c clients.c rogue_ap.c \
-        ops/hop.c ops/deadman.c ops/upgrade_fsm.c
+        ops/hop.c ops/deadman.c ops/upgrade_fsm.c \
+        third_party/nanopb/pb_common.c third_party/nanopb/pb_encode.c \
+        third_party/nanopb/pb_decode.c third_party/nanopb/control.pb.c
 
 OBJS := $(SRCS:.c=.o)
 
@@ -75,7 +78,7 @@ pwn4cd: $(OBJS)
 	$(CC_NATIVE) $(LDFLAGS_NATIVE) -o $@ $^
 	@echo "[native] built: $@"
 
-%.o: %.c pwn4cd.h
+%.o: %.c pwn4cd.h third_party/nanopb/control.pb.h
 	$(CC_NATIVE) $(CFLAGS_NATIVE) -c -o $@ $<
 
 # ── Mock alias ────────────────────────────────────────────────────────────── #

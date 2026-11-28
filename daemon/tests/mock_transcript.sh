@@ -48,7 +48,7 @@ import socket, json, time
 
 disc = json.dumps({
     "type": "DISCOVER",
-    "version": 1,
+    "version": 2,
     "client": "pwn4c",
     "client_version": "1.0.0",
     "timestamp": int(time.time())
@@ -62,6 +62,7 @@ try:
     data, addr = sock.recvfrom(4096)
     parsed = json.loads(data.decode())
     assert parsed.get("type") == "ANNOUNCE", "Expected ANNOUNCE"
+    assert parsed.get("version") == 2, "Expected protocol version 2"
     assert parsed.get("auth_required") is True, "Expected auth_required=True"
     print(json.dumps(parsed, indent=2))
 finally:
@@ -75,7 +76,10 @@ echo ""
 # ── Step 4 & 5: PSK Auth Handshake + Full Lifecycle ──────────────────────── #
 echo "[4] Testing AUTH_REQUIRED guard, HMAC-SHA256 AUTH, Monitor, BPF Filter, Hopper & 48-bit Stream..."
 python3 - <<PYEOF
-import socket, time, json, hmac, hashlib, struct
+import socket, time, json, hmac, hashlib, struct, os, sys
+
+sys.path.insert(0, os.path.join(os.getcwd(), "tests"))
+import wire_v2
 
 ctrl = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 ctrl.settimeout(5.0)
@@ -86,16 +90,11 @@ pending = b""
 def read_one(timeout):
     global pending
     ctrl.settimeout(timeout)
-    while b"\n" not in pending:
-        chunk = ctrl.recv(65536)
-        if not chunk:
-            raise SystemExit("control connection closed")
-        pending += chunk
-    line, _, pending = pending.partition(b"\n")
-    return json.loads(line.decode())
+    blob, pending = wire_v2.read_frame(ctrl, pending)
+    return wire_v2.decode_frame(blob)
 
 def send_cmd(cmd_obj):
-    ctrl.sendall((json.dumps(cmd_obj) + "\n").encode())
+    ctrl.sendall(wire_v2.encode_request(cmd_obj))
     while True:
         msg = read_one(5.0)
         if msg.get("event"):
@@ -186,10 +185,6 @@ assert len(eapol_unit["anonce"]) == 64 and len(eapol_unit["mic"]) == 32, eapol_u
 assert len(eapol_unit["eapol"]) == 198 and eapol_unit["eapol_len"] == 99, eapol_unit
 print("    [assert GET_HANDSHAKES: 1 PMKID + 1 M1+M2 pair: PASS]")
 
-hsr = send_cmd({"id": "cmd-hs-reset", "command": "GET_HANDSHAKES", "params": {"reset": True}})
-assert hsr["status"] == "ok" and hsr["data"]["count"] == 0, hsr
-print("    [assert GET_HANDSHAKES reset clears the table: PASS]")
-
 cf = None
 for _ in range(20):
     cf = send_cmd({"id": "cmd-cf", "command": "GET_CRITICAL_FRAMES", "params": {"limit": 4}})
@@ -220,6 +215,12 @@ print("    [assert ACK_CRITICAL_FRAMES frees the ring: PASS]")
 bad = send_cmd({"id": "cmd-cf-bad", "command": "ACK_CRITICAL_FRAMES", "params": {}})
 assert bad["status"] == "error" and bad["error"]["code"] == "INVALID_PARAMS", bad
 print("    [assert ACK_CRITICAL_FRAMES requires through_seq: PASS]")
+
+# The reset re-arms the mock injection, so it must run after the critical-ring
+# assertions: a new injection would add four more frames to the ring.
+hsr = send_cmd({"id": "cmd-hs-reset", "command": "GET_HANDSHAKES", "params": {"reset": True}})
+assert hsr["status"] == "ok" and hsr["data"]["count"] == 0, hsr
+print("    [assert GET_HANDSHAKES reset clears the table: PASS]")
 
 # 7b. Station inventory: mock mode feeds one client that probes for the AP's
 # SSID and associates, and one that only probes for a different network (the
@@ -348,7 +349,7 @@ print("    [assert INVALID_COMMAND handling: PASS]")
 side = []
 
 def cmd_until(obj, timeout=5.0):
-    ctrl.sendall((json.dumps(obj) + "\n").encode())
+    ctrl.sendall(wire_v2.encode_request(obj))
     deadline = time.time() + timeout
     while time.time() < deadline:
         msg = read_one(max(0.2, deadline - time.time()))

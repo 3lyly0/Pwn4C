@@ -23,16 +23,12 @@
 
 /* ── OTA firmware upgrade (UPGRADE) ───────────────────────────────────────── */
 
-void cmd_upgrade(daemon_t *d, const char *id, const char *params)
+void cmd_upgrade(daemon_t *d, const char *id,
+                 const pwn4c_v1_UpgradeParams *p)
 {
-    char url[256];
-    char sha_hex[80];
-    int expected_size = 0;
+    const char *url = (p && p->has_url) ? p->url : "";
+    const char *sha_hex = (p && p->has_sha256) ? p->sha256 : "";
+    int expected_size = (p && p->has_size) ? (int)p->size : 0;
 
-    url[0] = '\0';
-    sha_hex[0] = '\0';
-    (void)json_get_str(params, "url", url, sizeof(url));
-    (void)json_get_str(params, "sha256", sha_hex, sizeof(sha_hex));
-    (void)json_get_int(params, "size", &expected_size);
     (void)upgrade_fsm_start(d, id, url, sha_hex, expected_size);
 }

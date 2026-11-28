@@ -6,8 +6,7 @@ option go_package = "github.com/3lyly0/Pwn4C/internal/protocol/v1;protocolv1";
 
 // Control connection on TCP :4444.
 //
-// Until Phase 7 Task 5 the live socket is still one JSON object per line.
-// Task 5 switches the socket to Wire v2 and deletes that sentence.
+// The live socket is Wire v2: a 4-byte big-endian length and one Frame. NDJSON is not accepted.
 //
 // Wire v2 frame: 4-byte big-endian uint32 length N, then N bytes of Frame.
 // N == 0 or N > 16384 is rejected. The client sends Frame.request.

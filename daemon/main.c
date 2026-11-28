@@ -395,21 +395,12 @@ int main(int argc, char *argv[])
              && g_daemon.ctrl_client_fd >= 0) {
                 int64_t now_ms = util_monotonic_ms();
                 if (now_ms - g_daemon.drops_report_ms >= 1000) {
-                    char ev[256];
                     uint64_t new_drops =
                         g_daemon.frames_dropped - g_daemon.drops_reported;
                     g_daemon.drops_reported  = g_daemon.frames_dropped;
                     g_daemon.drops_report_ms = now_ms;
-                    (void)snprintf(ev, sizeof(ev),
-                        "{\"id\":null,\"event\":\"BUFFER_OVERFLOW\","
-                        "\"data\":{"
-                        "\"dropped_frames\":%llu,"
-                        "\"buffer_size_bytes\":%u,"
-                        "\"channel\":%d}}\n",
-                        (unsigned long long)new_drops,
-                        RING_BYTES,
-                        g_daemon.channel);
-                    ctrl_send(&g_daemon, ev);
+                    ctrl_event_buffer_overflow(&g_daemon, new_drops,
+                                               RING_BYTES, g_daemon.channel);
                 }
             }
         }

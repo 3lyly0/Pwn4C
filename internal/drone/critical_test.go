@@ -3,14 +3,14 @@ package drone
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
+
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 )
 
 func TestGetCriticalFramesSkipsEvent(t *testing.T) {
@@ -19,7 +19,7 @@ func TestGetCriticalFramesSkipsEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	gotAck := make(chan string, 1)
+	gotAck := make(chan *protocolv1.Request, 1)
 	go func() {
 		c, err := ln.Accept()
 		if err != nil {
@@ -27,15 +27,30 @@ func TestGetCriticalFramesSkipsEvent(t *testing.T) {
 		}
 		defer c.Close()
 		id, _ := readReq(t, c)
-		_, _ = c.Write([]byte("{\"id\":null,\"event\":\"CRITICAL_FRAME\",\"data\":{\"seq\":1,\"kind\":\"pmkid\",\"channel\":6,\"frame_len\":4,\"frame_hex\":\"aabbccdd\",\"dropped\":0}}\n"))
-		_, _ = c.Write([]byte("{\"id\":\"" + id + "\",\"status\":\"ok\",\"data\":{\"pending\":1,\"dropped\":0,\"returned\":1,\"frames\":[{\"seq\":1,\"kind\":\"pmkid\",\"channel\":6,\"frame_len\":4,\"frame_hex\":\"aabbccdd\"}]}}\n"))
-		_, raw := readReq(t, c)
-		gotAck <- raw
-		var env struct {
-			ID string `json:"id"`
-		}
-		_ = json.Unmarshal([]byte(raw), &env)
-		_, _ = c.Write([]byte("{\"id\":\"" + env.ID + "\",\"status\":\"ok\",\"data\":{\"acked_through\":1,\"pending\":0,\"dropped\":0}}\n"))
+		writeFrame(t, c, &protocolv1.Frame{Body: &protocolv1.Frame_Event{Event: &protocolv1.Event{
+			Event: "CRITICAL_FRAME",
+			Data: &protocolv1.Event_CriticalFrame{CriticalFrame: &protocolv1.CriticalFrameEvent{
+				Seq: 1, Kind: "pmkid", Channel: 6, FrameLen: 4,
+				FrameHex: "aabbccdd", Dropped: 0,
+			}},
+		}}})
+		writeFrame(t, c, &protocolv1.Frame{Body: &protocolv1.Frame_Response{Response: &protocolv1.Response{
+			Id: id, Status: protocolv1.Status_STATUS_OK,
+			Data: &protocolv1.Response_CriticalFrames{CriticalFrames: &protocolv1.CriticalFramesData{
+				Pending: 1, Dropped: 0, Returned: 1,
+				Frames: []*protocolv1.CriticalFrame{{
+					Seq: 1, Kind: "pmkid", Channel: 6, FrameLen: 4, FrameHex: "aabbccdd",
+				}},
+			}},
+		}}})
+		id2, req := readReq(t, c)
+		gotAck <- req
+		writeFrame(t, c, &protocolv1.Frame{Body: &protocolv1.Frame_Response{Response: &protocolv1.Response{
+			Id: id2, Status: protocolv1.Status_STATUS_OK,
+			Data: &protocolv1.Response_AckCriticalFrames{AckCriticalFrames: &protocolv1.AckCriticalFramesData{
+				AckedThrough: 1, Pending: 0, Dropped: 0,
+			}},
+		}}})
 	}()
 	conn, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
@@ -69,9 +84,9 @@ func TestGetCriticalFramesSkipsEvent(t *testing.T) {
 	if ack.AckedThrough != 1 || ack.Pending != 0 {
 		t.Fatalf("ack = %+v", ack)
 	}
-	raw := <-gotAck
-	if !strings.Contains(raw, `"command":"ACK_CRITICAL_FRAMES"`) || !strings.Contains(raw, `"through_seq":1`) {
-		t.Fatalf("ack request = %s", raw)
+	req := <-gotAck
+	if req.GetAckCriticalFrames() == nil || req.GetAckCriticalFrames().GetThroughSeq() != 1 {
+		t.Fatalf("ack request = %v", req)
 	}
 }
 

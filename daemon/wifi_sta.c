@@ -489,7 +489,7 @@ int wifi_sta_format_apply_cmd(const sta_apply_t *job, char *cmd, size_t n)
  *   wpa_state  — raw wpa_supplicant state, when available
  *   sharing    — true when the LAN is NATed behind the station link
  */
-int wifi_sta_status(daemon_t *d, char *out_json, size_t outsz)
+int wifi_sta_fill(daemon_t *d, pwn4c_v1_WifiStatusData *out)
 {
     char link[1024];
     char wpa[2048];
@@ -516,6 +516,9 @@ int wifi_sta_status(daemon_t *d, char *out_json, size_t outsz)
     bool sharing = false;
     const char *state = "disconnected";
     int  channel = 0;
+
+    if (!out) { return -1; }
+    *out = (pwn4c_v1_WifiStatusData)pwn4c_v1_WifiStatusData_init_zero;
 
     /* 1. Association fallback / BSSID+SSID details via iw */
     if (util_run_cmd_capture(
@@ -686,28 +689,25 @@ int wifi_sta_status(daemon_t *d, char *out_json, size_t outsz)
         state = connected ? "connected" : (iw_assoc ? "associating" : "disconnected");
     }
 
+    out->connected = connected;
+    out->associated = associated;
+    (void)snprintf(out->ssid, sizeof(out->ssid), "%s", ssid_str);
+    (void)snprintf(out->bssid, sizeof(out->bssid), "%s", bssid_str);
     {
-        char esc_ssid[SCAN_SSID_MAX * 2 + 2];
-        util_json_escape(ssid_str, esc_ssid, sizeof(esc_ssid));
-        (void)snprintf(out_json, outsz,
-            "{\"connected\":%s,\"associated\":%s,\"ssid\":\"%s\","
-            "\"bssid\":\"%s\",\"ip\":\"%s\",\"channel\":%d,\"mode\":\"sta\","
-            "\"iface\":\"%s\",\"state\":\"%s\",\"error\":\"%s\","
-            "\"error_detail\":\"%s\",\"wpa_state\":\"%s\","
-            "\"sharing\":%s}",
-            connected ? "true" : "false",
-            associated ? "true" : "false",
-            esc_ssid,
-            bssid_str,
-            ip_str,
-            channel,
-            netdev,
-            state,
-            error_code,
-            error_detail,
-            wpa_state,
-            sharing ? "true" : "false");
+        size_t ip_len = strlen(ip_str);
+        if (ip_len >= sizeof(out->ip)) { ip_len = sizeof(out->ip) - 1u; }
+        memcpy(out->ip, ip_str, ip_len);
+        out->ip[ip_len] = '\0';
     }
+    out->channel = channel;
+    (void)snprintf(out->mode, sizeof(out->mode), "sta");
+    (void)snprintf(out->iface, sizeof(out->iface), "%s", netdev);
+    (void)snprintf(out->state, sizeof(out->state), "%s", state);
+    (void)snprintf(out->error, sizeof(out->error), "%s", error_code);
+    (void)snprintf(out->error_detail, sizeof(out->error_detail), "%s",
+                   error_detail);
+    (void)snprintf(out->wpa_state, sizeof(out->wpa_state), "%s", wpa_state);
+    out->sharing = sharing;
 
     if (connected || associated) {
         d->radio_mode = RADIO_NORMAL;

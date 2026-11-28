@@ -44,46 +44,14 @@ static struct {
     size_t       sum_len;
 } u;
 
-static void up_send_ok(daemon_t *d, const char *id, const char *data_json)
-{
-    char buf[512];
-    (void)snprintf(buf, sizeof(buf),
-        "{\"id\":\"%s\",\"status\":\"ok\",\"data\":%s}\n", id, data_json);
-    ctrl_send(d, buf);
-}
-
-static void up_send_error(daemon_t *d, const char *id, const char *code, const char *msg)
-{
-    char buf[512];
-    (void)snprintf(buf, sizeof(buf),
-        "{\"id\":\"%s\",\"status\":\"error\",\"error\":{\"code\":\"%s\",\"message\":\"%s\"}}\n",
-        id, code, msg);
-    ctrl_send(d, buf);
-}
-
 static void up_emit(daemon_t *d, const char *state, int pct, int bytes_done,
                     bool terminal, bool ok, bool rebooting,
                     const char *error_code, const char *message)
 {
-    char ev[1024];
-    char emsg[160];
-
-    util_json_escape(message ? message : "", emsg, sizeof(emsg));
-    (void)snprintf(ev, sizeof(ev),
-        "{\"id\":null,\"event\":\"UPGRADE_PROGRESS\",\"data\":{"
-        "\"op_id\":%u,\"state\":\"%s\",\"progress_pct\":%d,"
-        "\"bytes_done\":%d,\"bytes_total\":%d,"
-        "\"terminal\":%s,\"ok\":%s,\"rebooting\":%s,"
-        "\"error_code\":\"%s\",\"message\":\"%s\"%s}}\n",
-        u.op_id, state, pct, bytes_done, u.size,
-        terminal ? "true" : "false",
-        ok ? "true" : "false",
-        rebooting ? "true" : "false",
-        error_code ? error_code : "",
-        emsg,
-        d->mock_mode ? ",\"mock\":true" : "");
+    ctrl_event_upgrade_progress(d, u.op_id, state, pct, bytes_done, u.size,
+                                terminal, ok, rebooting, error_code, message,
+                                d->mock_mode);
     u.pct = pct;
-    ctrl_send(d, ev);
 }
 
 static void up_clear(void)
@@ -154,26 +122,24 @@ bool upgrade_fsm_busy(void)
 int upgrade_fsm_start(daemon_t *d, const char *id,
                       const char *url, const char *sha256, int size)
 {
-    char data[256];
-
     if (sta_fsm_busy() || upgrade_fsm_busy()) {
-        up_send_error(d, id, "ALREADY_RUNNING",
-                      "a wifi or upgrade operation is already in progress");
+        ctrl_reply_error(d, id, "ALREADY_RUNNING",
+                         "a wifi or upgrade operation is already in progress");
         return -1;
     }
     if (!url || strncmp(url, "http://", 7) != 0 || strlen(url) > 200) {
-        up_send_error(d, id, "INVALID_PARAMS",
-                      "Missing or malformed url parameter (http://, <=200 chars)");
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "Missing or malformed url parameter (http://, <=200 chars)");
         return -1;
     }
     if (!sha256 || strlen(sha256) != 64u) {
-        up_send_error(d, id, "INVALID_PARAMS",
-                      "Missing or malformed sha256 parameter (64 hex chars)");
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "Missing or malformed sha256 parameter (64 hex chars)");
         return -1;
     }
     if (size < UPGRADE_MIN_BYTES || size > UPGRADE_MAX_BYTES) {
-        up_send_error(d, id, "INVALID_PARAMS",
-                      "Missing or implausible size parameter (512KB-8MB)");
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "Missing or implausible size parameter (512KB-8MB)");
         return -1;
     }
     if (!d->mock_mode) {
@@ -181,8 +147,8 @@ int upgrade_fsm_start(daemon_t *d, const char *id,
         if (statvfs("/tmp", &vfs) == 0) {
             int64_t free_bytes = (int64_t)vfs.f_bavail * (int64_t)vfs.f_frsize;
             if (free_bytes < (int64_t)size + 512 * 1024) {
-                up_send_error(d, id, "INTERNAL_ERROR",
-                              "Not enough free space in /tmp for the image");
+                ctrl_reply_error(d, id, "INTERNAL_ERROR",
+                                 "Not enough free space in /tmp for the image");
                 return -1;
             }
         }
@@ -200,11 +166,16 @@ int upgrade_fsm_start(daemon_t *d, const char *id,
     u.state = d->mock_mode ? UP_IDLE : UP_TEARDOWN;
     u.state_ms = u.mock_last_ms;
 
-    (void)snprintf(data, sizeof(data),
-        "{\"accepted\":true,\"op\":\"upgrade\",\"op_id\":%u,"
-        "\"message\":\"upgrade accepted\",\"rebooting\":false%s}",
-        u.op_id, d->mock_mode ? ",\"mock\":true" : "");
-    up_send_ok(d, id, data);
+    {
+        pwn4c_v1_UpgradeData msg = pwn4c_v1_UpgradeData_init_zero;
+        msg.accepted = true;
+        ctrl_copy_str(msg.op, sizeof(msg.op), "upgrade");
+        msg.op_id = (int32_t)u.op_id;
+        ctrl_copy_str(msg.message, sizeof(msg.message), "upgrade accepted");
+        msg.rebooting = false;
+        msg.mock = d->mock_mode;
+        ctrl_reply_upgrade(d, id, &msg);
+    }
     return 0;
 }
 

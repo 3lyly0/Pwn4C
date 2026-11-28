@@ -25,7 +25,7 @@
 
 void cmd_get_challenge(daemon_t *d, const char *id)
 {
-    char data[128];
+    pwn4c_v1_ChallengeData msg = pwn4c_v1_ChallengeData_init_zero;
 
     /* Regenerate fresh nonce on every challenge request */
     if (util_random_hex(d->auth_nonce, 32) < 0) {
@@ -35,29 +35,29 @@ void cmd_get_challenge(daemon_t *d, const char *id)
                        (unsigned long long)d->frames_captured);
     }
 
-    (void)snprintf(data, sizeof(data),
-        "{\"nonce\":\"%s\",\"auth_required\":%s}",
-        d->auth_nonce,
-        d->psk_required ? "true" : "false");
-    send_ok(d, id, data);
+    ctrl_copy_str(msg.nonce, sizeof(msg.nonce), d->auth_nonce);
+    msg.auth_required = d->psk_required;
+    ctrl_reply_challenge(d, id, &msg);
 }
 
-void cmd_auth(daemon_t *d, const char *id, const char *params)
+void cmd_auth(daemon_t *d, const char *id, const pwn4c_v1_AuthParams *p)
 {
-    char hmac_in[128];
+    const char *hmac_in = p ? p->hmac : "";
     char expected[65];
     size_t i;
     uint8_t diff = 0;
 
     if (!d->psk_required) {
+        pwn4c_v1_AuthData msg = pwn4c_v1_AuthData_init_zero;
         d->client_authed = true;
-        send_ok(d, id, "{\"authenticated\":true}");
+        msg.authenticated = true;
+        ctrl_reply_auth(d, id, &msg);
         return;
     }
 
-    if (json_get_str(params, "hmac", hmac_in, sizeof(hmac_in)) < 0
-        || strlen(hmac_in) != 64u) {
-        send_error(d, id, "AUTH_FAILED", "Missing or invalid 64-char hex HMAC");
+    if (!p || !p->has_hmac || strlen(hmac_in) != 64u) {
+        ctrl_reply_error(d, id, "AUTH_FAILED",
+                         "Missing or invalid 64-char hex HMAC");
         return;
     }
 
@@ -75,10 +75,14 @@ void cmd_auth(daemon_t *d, const char *id, const char *params)
 
     if (diff != 0) {
         d->client_authed = false;
-        send_error(d, id, "AUTH_FAILED", "HMAC verification failed");
+        ctrl_reply_error(d, id, "AUTH_FAILED", "HMAC verification failed");
         return;
     }
 
-    d->client_authed = true;
-    send_ok(d, id, "{\"authenticated\":true}");
+    {
+        pwn4c_v1_AuthData msg = pwn4c_v1_AuthData_init_zero;
+        d->client_authed = true;
+        msg.authenticated = true;
+        ctrl_reply_auth(d, id, &msg);
+    }
 }

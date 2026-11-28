@@ -21,65 +21,50 @@
 
 #include "control/internal.h"
 
-void cmd_wifi_scan(daemon_t *d, const char *id, const char *params)
+void cmd_wifi_scan(daemon_t *d, const char *id,
+                   const pwn4c_v1_WifiScanParams *p)
 {
-    int dwell_ms = 4000;
-
-    (void)json_get_int(params, "dwell_ms", &dwell_ms);
+    pwn4c_v1_WifiScanData msg = pwn4c_v1_WifiScanData_init_zero;
+    int dwell_ms = (p && p->has_dwell_ms) ? (int)p->dwell_ms : 4000;
 
     if (d->mock_mode) {
-        char data[512];
-        mock_scan_json(data, sizeof(data));
-        send_ok(d, id, data);
+        mock_scan_fill(&msg);
+        ctrl_reply_wifi_scan(d, id, &msg);
         return;
     }
 
-    /* Survey response can hold up to SCAN_MAX_NETS entries: static buffer */
-    static char scan_json[8192];
-    if (scan_run(d, dwell_ms, scan_json, sizeof(scan_json)) < 0) {
-        send_error(d, id, "INTERFACE_ERROR", "Wi-Fi survey failed");
+    if (scan_fill(d, dwell_ms, &msg) < 0) {
+        ctrl_reply_error(d, id, "INTERFACE_ERROR", "Wi-Fi survey failed");
         return;
     }
-    send_ok(d, id, scan_json);
+    ctrl_reply_wifi_scan(d, id, &msg);
 }
 
-void cmd_wifi_connect(daemon_t *d, const char *id, const char *params)
+void cmd_wifi_connect(daemon_t *d, const char *id,
+                      const pwn4c_v1_WifiConnectParams *p)
 {
-    char ssid[SCAN_SSID_MAX + 2];
-    char psk[80];
-    char bssid[32];
-    char enc[32];
-    char macstr[18];
-    bool share = true;
+    const char *ssid = (p && p->has_ssid) ? p->ssid : "";
+    const char *psk = (p && p->has_psk) ? p->psk : "";
+    const char *bssid = (p && p->has_bssid) ? p->bssid : "";
+    const char *enc = (p && p->has_encryption) ? p->encryption : "";
+    const char *macstr = (p && p->has_mac) ? p->mac : "";
+    bool share = (p && p->has_share) ? p->share : true;
 
-    ssid[0] = '\0';
-    psk[0] = '\0';
-    bssid[0] = '\0';
-    enc[0] = '\0';
-    macstr[0] = '\0';
-    (void)json_get_str(params, "ssid", ssid, sizeof(ssid));
-    (void)json_get_str(params, "psk", psk, sizeof(psk));
-    (void)json_get_str(params, "bssid", bssid, sizeof(bssid));
-    (void)json_get_str(params, "encryption", enc, sizeof(enc));
-    (void)json_get_str(params, "mac", macstr, sizeof(macstr));
-    if (json_get_bool(params, "share", &share) < 0) {
-        share = true;
-    }
     (void)sta_fsm_start(d, id, ssid, psk, bssid, enc, macstr, share);
 }
 
 void cmd_wifi_status(daemon_t *d, const char *id)
 {
+    pwn4c_v1_WifiStatusData msg = pwn4c_v1_WifiStatusData_init_zero;
+
     if (d->mock_mode) {
-        char data[256];
-        mock_sta_status_json(data, sizeof(data));
-        send_ok(d, id, data);
+        mock_sta_status_fill(&msg);
+        ctrl_reply_wifi_status(d, id, &msg);
         return;
     }
 
-    static char sta_json[512];
-    (void)wifi_sta_status(d, sta_json, sizeof(sta_json));
-    send_ok(d, id, sta_json);
+    wifi_sta_fill(d, &msg);
+    ctrl_reply_wifi_status(d, id, &msg);
 }
 
 void cmd_wifi_disconnect(daemon_t *d, const char *id)
@@ -88,17 +73,26 @@ void cmd_wifi_disconnect(daemon_t *d, const char *id)
         sta_fsm_abort(d, true);
     }
     if (d->mock_mode) {
-        send_ok(d, id, "{\"connected\":false,\"mock\":true}");
+        pwn4c_v1_WifiDisconnectData msg = pwn4c_v1_WifiDisconnectData_init_zero;
+        msg.connected = false;
+        msg.mock = true;
+        ctrl_reply_wifi_disconnect(d, id, &msg);
         return;
     }
 
     if (wifi_sta_disconnect(d) < 0) {
-        send_error(d, id, "INTERFACE_ERROR",
-                   "Failed to remove the station profile (see logread)");
+        ctrl_reply_error(d, id, "INTERFACE_ERROR",
+                         "Failed to remove the station profile (see logread)");
         return;
     }
-    send_ok(d, id, "{\"connected\":false,\"mode\":\"down\"}");
+
+    {
+        pwn4c_v1_WifiDisconnectData msg = pwn4c_v1_WifiDisconnectData_init_zero;
+        msg.connected = false;
+        ctrl_copy_str(msg.mode, sizeof(msg.mode), "down");
+        msg.mock = false;
+        ctrl_reply_wifi_disconnect(d, id, &msg);
+    }
 }
 
 /* ── OTA firmware upgrade (UPGRADE) ───────────────────────────────────────── */
-

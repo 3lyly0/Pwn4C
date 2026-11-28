@@ -24,7 +24,7 @@ source address and port it observed.
 ```json
 {
   "type": "DISCOVER",
-  "version": 1,
+  "version": 2,
   "client": "pwn4c",
   "client_version": "0.1.0",
   "timestamp": 1694352000
@@ -34,7 +34,7 @@ source address and port it observed.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `type` | string | Yes | Must be `"DISCOVER"` |
-| `version` | integer | Yes | Protocol version. Current: `1` |
+| `version` | integer | Yes | Protocol version. Current: `2` |
 | `client` | string | Yes | Client identifier string |
 | `client_version` | string | Yes | Semantic version of the client |
 | `timestamp` | integer | Yes | Unix epoch seconds (UTC) at send time |
@@ -46,7 +46,7 @@ The Drone responds with a unicast UDP packet to the Host's source IP and port.
 ```json
 {
   "type": "ANNOUNCE",
-  "version": 1,
+  "version": 2,
   "drone_id": "pwn4c-a3f7",
   "firmware_version": "0.1.0",
   "hardware": "mi4c-mt7628n",
@@ -67,7 +67,7 @@ The Drone responds with a unicast UDP packet to the Host's source IP and port.
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | string | Always `"ANNOUNCE"` |
-| `version` | integer | Protocol version (must match request) |
+| `version` | integer | Protocol version. The value is `2`. |
 | `drone_id` | string | Unique identifier derived from MAC address |
 | `firmware_version` | string | Semantic version of the Drone firmware |
 | `hardware` | string | Hardware platform identifier |
@@ -89,7 +89,7 @@ If the protocol version is unsupported:
 {
   "type": "ERROR",
   "code": "VERSION_MISMATCH",
-  "message": "Unsupported protocol version: 2. Supported: [1]"
+  "message": "Unsupported protocol version: 1. Supported: [2]"
 }
 ```
 
@@ -104,7 +104,7 @@ If the protocol version is unsupported:
 ## TCP Control Protocol
 
 **Port:** 4444 (TCP)
-**Framing:** Newline-delimited JSON (each message is a UTF-8 JSON object terminated by `\n`, byte `0x0A`)
+**Framing:** 4-byte big-endian uint32 length N, then N bytes of a protobuf `pwn4c.v1.Frame`. N must be 1..16384. The host sends `Frame.request`. The drone sends `Frame.response` or `Frame.event`. A JSON line is not a valid frame.
 **Connection:** Single client only. The Drone accepts one TCP connection; additional connections are refused with `ECONNREFUSED`.
 
 ### Message Envelope

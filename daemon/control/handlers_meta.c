@@ -43,7 +43,7 @@ static int iface_channel_now(const char *iface)
 
 void cmd_get_status(daemon_t *d, const char *id)
 {
-    char     data[1400];
+    pwn4c_v1_StatusData msg = pwn4c_v1_StatusData_init_zero;
     char     drone_id[32];
     char     mac_str[18] = "";
     char     ap_iface[16];
@@ -77,70 +77,46 @@ void cmd_get_status(daemon_t *d, const char *id)
     (void)snprintf(sta_iface, sizeof(sta_iface), "%s", radio_sta_netdev(d));
     sta_channel = iface_channel_now(sta_iface);
 
-    (void)snprintf(data, sizeof(data),
-        "{"
-        "\"state\":\"%s\","
-        "\"channel\":%d,"
-        "\"ap_channel\":%d,"
-        "\"sta_channel\":%d,"
-        "\"ap_iface\":\"%s\","
-        "\"sta_iface\":\"%s\","
-        "\"mac\":\"%s\","
-        "\"tx_power_dbm\":%d,"
-        "\"monitor_active\":%s,"
-        "\"monitor_persist\":%s,"
-        "\"monitor_ttl_sec\":%d,"
-        "\"tx_queue_depth\":%d,"
-        "\"tx_queue_max\":%u,"
-        "\"uptime_seconds\":%d,"
-        "\"cpu_temp_celsius\":%d,"
-        "\"free_ram_bytes\":%lld,"
-        "\"firmware_version\":\"%s\","
-        "\"drone_id\":\"%s\","
-        "\"rx_frames\":%llu,"
-        "\"tx_frames\":%llu,"
-        "\"inject_frames\":%llu,"
-        "\"inject_requested\":%llu,"
-        "\"inject_dropped\":%llu,"
-        "\"ring_overruns\":%llu,"
-        "\"inject_failures\":%llu,"
-        "\"kernel_drops\":%lu,"
-        "\"iface_recoveries\":%llu"
-        "}",
-        monitor ? "monitor" : "idle",
-        d->channel,
-        iface_channel_now(ap_iface),
-        sta_channel,
-        ap_iface,
-        sta_iface,
-        mac_str,
-        tx_power,
-        monitor ? "true" : "false",
-        d->monitor_persist ? "true" : "false",
-        d->monitor_ttl_sec,
-        (int)d->tx_q.count,
-        TX_QUEUE_MAX,
-        uptime,
-        cpu_temp,
-        (long long)free_ram,
-        DAEMON_VERSION,
-        drone_id,
-        (unsigned long long)d->frames_captured,
-        (unsigned long long)d->stream_seq,
-        (unsigned long long)d->inject_frames,
-        (unsigned long long)d->inject_requested,
-        (unsigned long long)d->inject_dropped,
-        (unsigned long long)d->ring_overruns,
-        (unsigned long long)d->inject_failures,
-        (unsigned long)kernel_drops,
-        (unsigned long long)d->iface_recoveries
-    );
-    send_ok(d, id, data);
+    ctrl_copy_str(msg.state, sizeof(msg.state), monitor ? "monitor" : "idle");
+    msg.channel = d->channel;
+    msg.ap_channel = iface_channel_now(ap_iface);
+    msg.sta_channel = sta_channel;
+    ctrl_copy_str(msg.ap_iface, sizeof(msg.ap_iface), ap_iface);
+    ctrl_copy_str(msg.sta_iface, sizeof(msg.sta_iface), sta_iface);
+    ctrl_copy_str(msg.mac, sizeof(msg.mac), mac_str);
+    msg.tx_power_dbm = tx_power;
+    msg.monitor_active = monitor;
+    msg.monitor_persist = d->monitor_persist;
+    msg.monitor_ttl_sec = d->monitor_ttl_sec;
+    msg.tx_queue_depth = (int32_t)d->tx_q.count;
+    msg.tx_queue_max = TX_QUEUE_MAX;
+    msg.uptime_seconds = uptime;
+    msg.cpu_temp_celsius = cpu_temp;
+    msg.free_ram_bytes = free_ram;
+    ctrl_copy_str(msg.firmware_version, sizeof(msg.firmware_version),
+                  DAEMON_VERSION);
+    ctrl_copy_str(msg.drone_id, sizeof(msg.drone_id), drone_id);
+    msg.rx_frames = d->frames_captured;
+    msg.tx_frames = d->stream_seq;
+    msg.has_inject_frames = true;
+    msg.inject_frames = d->inject_frames;
+    msg.inject_requested = d->inject_requested;
+    msg.inject_dropped = d->inject_dropped;
+    msg.ring_overruns = d->ring_overruns;
+    msg.inject_failures = d->inject_failures;
+    msg.kernel_drops = kernel_drops;
+    msg.iface_recoveries = d->iface_recoveries;
+
+    ctrl_reply_status(d, id, &msg);
 }
+
 void cmd_reboot(daemon_t *d, const char *id)
 {
-    const char *data = "{\"message\":\"Rebooting in 2 seconds\"}";
-    send_ok(d, id, data);
+    pwn4c_v1_RebootData msg = pwn4c_v1_RebootData_init_zero;
+
+    ctrl_copy_str(msg.message, sizeof(msg.message),
+                  "Rebooting in 2 seconds");
+    ctrl_reply_reboot(d, id, &msg);
     util_sleep_ms(2000);
     ctrl_teardown_monitor(d);
     util_log("ctrl", "REBOOT command — executing reboot");
@@ -149,46 +125,34 @@ void cmd_reboot(daemon_t *d, const char *id)
 
 void cmd_get_diagnostics(daemon_t *d, const char *id)
 {
-    char   data[1024];
+    pwn4c_v1_DiagnosticsData msg = pwn4c_v1_DiagnosticsData_init_zero;
     char   kver[64];
     int    uptime;
     int64_t free_bytes   = 0;
     int    cpu_temp      = 0;
     char   wlan_iface[16];
+    char   lavg[64] = "0.00 0.00 0.00";
 
+    (void)cpu_temp;
     util_get_kernel_version(kver, sizeof(kver));
     uptime = util_uptime_seconds();
     util_free_ram_bytes(&free_bytes);
     util_cpu_temp(&cpu_temp);
     (void)snprintf(wlan_iface, sizeof(wlan_iface), "%s", d->wlan_iface);
+    (void)util_read_file("/proc/loadavg", lavg, sizeof(lavg));
 
-    {
-        char lavg[64] = "0.00 0.00 0.00";
-        (void)util_read_file("/proc/loadavg", lavg, sizeof(lavg));
+    ctrl_copy_str(msg.kernel_version, sizeof(msg.kernel_version), kver);
+    msg.uptime_seconds = uptime;
+    ctrl_copy_str(msg.load_average_raw, sizeof(msg.load_average_raw), lavg);
+    msg.has_memory = true;
+    msg.memory.free_bytes = free_bytes;
+    msg.has_wireless = true;
+    ctrl_copy_str(msg.wireless.interface, sizeof(msg.wireless.interface),
+                  wlan_iface);
+    ctrl_copy_str(msg.wireless.driver, sizeof(msg.wireless.driver), "mt76");
+    msg.wireless.channel = d->channel;
 
-        (void)snprintf(data, sizeof(data),
-            "{"
-            "\"kernel_version\":\"%s\","
-            "\"uptime_seconds\":%d,"
-            "\"load_average_raw\":\"%s\","
-            "\"memory\":{"
-                "\"free_bytes\":%lld"
-            "},"
-            "\"wireless\":{"
-                "\"interface\":\"%s\","
-                "\"driver\":\"mt76\","
-                "\"channel\":%d"
-            "}"
-            "}",
-            kver,
-            uptime,
-            lavg,
-            (long long)free_bytes,
-            wlan_iface,
-            d->channel
-        );
-    }
-    send_ok(d, id, data);
+    ctrl_reply_diagnostics(d, id, &msg);
 }
 
 /* ── Handshake harvesting (GET_HANDSHAKES) ────────────────────────────────── */
@@ -198,45 +162,46 @@ void cmd_get_diagnostics(daemon_t *d, const char *id)
  * write hashcat lines straight away. The table survives STOP_MONITOR, so a
  * client may stop the radio and still collect what was captured.
  */
-void cmd_get_handshakes(daemon_t *d, const char *id, const char *params)
+void cmd_get_handshakes(daemon_t *d, const char *id,
+                        const pwn4c_v1_GetHandshakesParams *p)
 {
-    bool        reset  = false;
-    int         offset = 0;
-    const char *json;
+    pwn4c_v1_HandshakesData msg = pwn4c_v1_HandshakesData_init_zero;
+    bool reset  = p ? p->reset : false;
+    int  offset = p ? (int)p->offset : 0;
 
-    (void)json_get_bool(params, "reset", &reset);
-    (void)json_get_int(params, "offset", &offset);
-
-    json = hs_report(offset, reset, NULL);
-    if (!json) {
-        send_error(d, id, "INTERNAL_ERROR",
-                   "Failed to serialise the handshake table");
+    if (hs_fill(&msg, offset, reset) < 0) {
+        ctrl_reply_error(d, id, "INTERNAL_ERROR",
+                         "Failed to serialise the handshake table");
         return;
     }
-
-    send_ok(d, id, json);
+    ctrl_reply_handshakes(d, id, &msg);
 }
 
-void cmd_get_critical_frames(daemon_t *d, const char *id, const char *params)
+void cmd_get_critical_frames(daemon_t *d, const char *id,
+                             const pwn4c_v1_GetCriticalFramesParams *p)
 {
+    pwn4c_v1_CriticalFramesData msg = pwn4c_v1_CriticalFramesData_init_zero;
     int limit = (int)CRIT_PAGE_MAX;
 
-    if (json_get_int(params, "limit", &limit) < 0 || limit < 1 || limit > (int)CRIT_PAGE_MAX) {
-        limit = (int)CRIT_PAGE_MAX;
+    if (p && p->has_limit && p->limit >= 1 && p->limit <= (int)CRIT_PAGE_MAX) {
+        limit = (int)p->limit;
     }
-    send_ok(d, id, crit_frames_json(limit));
+    crit_fill_page(&msg, limit);
+    ctrl_reply_critical_frames(d, id, &msg);
 }
 
-void cmd_ack_critical_frames(daemon_t *d, const char *id, const char *params)
+void cmd_ack_critical_frames(daemon_t *d, const char *id,
+                             const pwn4c_v1_AckCriticalFramesParams *p)
 {
-    int through = 0;
+    pwn4c_v1_AckCriticalFramesData msg = pwn4c_v1_AckCriticalFramesData_init_zero;
 
-    if (json_get_int(params, "through_seq", &through) < 0 || through < 0) {
-        send_error(d, id, "INVALID_PARAMS",
-                   "through_seq is required and must be >= 0");
+    if (!p || !p->has_through_seq) {
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "through_seq is required and must be >= 0");
         return;
     }
-    send_ok(d, id, crit_ack_json((uint32_t)through));
+    crit_fill_ack(&msg, p->through_seq);
+    ctrl_reply_ack_critical(d, id, &msg);
 }
 
 /*
@@ -244,21 +209,17 @@ void cmd_ack_critical_frames(daemon_t *d, const char *id, const char *params)
  * list an inventory or pick a target. The table survives STOP_MONITOR, like
  * the handshake table, so a client can stop the radio and still read it.
  */
-void cmd_get_clients(daemon_t *d, const char *id, const char *params)
+void cmd_get_clients(daemon_t *d, const char *id,
+                     const pwn4c_v1_GetClientsParams *p)
 {
-    bool        reset  = false;
-    int         offset = 0;
-    const char *json;
+    pwn4c_v1_ClientsData msg = pwn4c_v1_ClientsData_init_zero;
+    bool reset  = p ? p->reset : false;
+    int  offset = p ? (int)p->offset : 0;
 
-    (void)json_get_bool(params, "reset", &reset);
-    (void)json_get_int(params, "offset", &offset);
-
-    json = cl_report(offset, reset, NULL);
-    if (!json) {
-        send_error(d, id, "INTERNAL_ERROR",
-                   "Failed to serialise the client table");
+    if (cl_fill(&msg, offset, reset) < 0) {
+        ctrl_reply_error(d, id, "INTERNAL_ERROR",
+                         "Failed to serialise the client table");
         return;
     }
-
-    send_ok(d, id, json);
+    ctrl_reply_clients(d, id, &msg);
 }

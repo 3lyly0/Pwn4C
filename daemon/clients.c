@@ -153,6 +153,14 @@ static void cl_hex(const uint8_t *data, size_t len, char *out)
     out[len * 2] = '\0';
 }
 
+static void cl_copy_str(char *dst, size_t cap, const char *src)
+{
+    size_t i;
+    if (!src) { src = ""; }
+    for (i = 0; i + 1u < cap && src[i] != '\0'; i++) { dst[i] = src[i]; }
+    dst[i] = '\0';
+}
+
 static bool cl_append(char *out, size_t out_sz, size_t *used,
                       const char *fmt, ...)
 {
@@ -262,6 +270,95 @@ const char *cl_report(int offset, bool reset, int *total_out)
     (void)cl_append(s_report, sizeof(s_report), &used, "]}");
 
     return s_report;
+}
+
+int cl_fill(pwn4c_v1_ClientsData *out, int offset, bool reset)
+{
+    size_t order[CL_MAX_CLIENTS];
+    size_t n = 0;
+    size_t tracked = 0;
+    size_t start;
+    size_t end;
+    size_t i;
+    size_t j;
+    int64_t now;
+
+    if (!out) { return -1; }
+    *out = (pwn4c_v1_ClientsData)pwn4c_v1_ClientsData_init_zero;
+
+    if (reset) { cl_reset(); }
+
+    /* Oldest first, so paging from the end yields the freshest station. */
+    for (i = 0; i < CL_MAX_CLIENTS; i++) {
+        if (!s_slots[i].used) { continue; }
+        tracked++;
+
+        j = n;
+        while (j > 0 && s_slots[order[j - 1]].last_ms > s_slots[i].last_ms) {
+            order[j] = order[j - 1];
+            j--;
+        }
+        order[j] = i;
+        n++;
+    }
+
+    start = (offset > 0) ? (size_t)offset : 0;
+    if (start > n) { start = n; }
+    end = start + CL_JSON_PAGE;
+    if (end > n) { end = n; }
+
+    out->count = (int32_t)n;
+    out->tracked = (int32_t)tracked;
+    out->offset = (int32_t)start;
+    out->returned = (int32_t)(end - start);
+    out->truncated = (end < n);
+    out->clients_count = 0;
+
+    now = util_monotonic_ms();
+
+    for (i = start; i < end; i++) {
+        const cl_slot_t *c = &s_slots[order[n - 1 - i]];
+        pwn4c_v1_Client *cl = &out->clients[out->clients_count];
+        char sta_s[18];
+        char bssid_s[18];
+        char ssid_hex[CL_SSID_MAX * 2 + 1];
+        int64_t age = now - c->last_ms;
+        size_t copy_len;
+
+        if (age < 0) { age = 0; }
+
+        util_mac_to_str(c->sta, sta_s, sizeof(sta_s));
+        bssid_s[0] = '\0';
+        if (c->has_bssid) {
+            util_mac_to_str(c->bssid, bssid_s, sizeof(bssid_s));
+        }
+
+        ssid_hex[0] = '\0';
+        if (c->has_ssid) {
+            cl_hex(c->ssid, c->ssid_len, ssid_hex);
+        }
+
+        cl_copy_str(cl->sta, sizeof(cl->sta), sta_s);
+        cl_copy_str(cl->bssid, sizeof(cl->bssid), bssid_s);
+        cl->associated = c->associated;
+        cl->probed = c->probed;
+        copy_len = c->ssid_len;
+        if (copy_len > sizeof(cl->ssid) - 1u) {
+            copy_len = sizeof(cl->ssid) - 1u;
+        }
+        if (c->has_ssid) { memcpy(cl->ssid, c->ssid, copy_len); }
+        cl->ssid[copy_len] = '\0';
+        cl->ssid_len = (int32_t)c->ssid_len;
+        cl_copy_str(cl->ssid_hex, sizeof(cl->ssid_hex), ssid_hex);
+        cl->rssi = c->signal_dbm;
+        cl->has_rssi = c->has_signal;
+        cl->frames = (int32_t)c->frames;
+        cl->age_ms = age;
+
+        out->clients_count++;
+    }
+
+    return 0;
 }
 
 /* ── Mock mode ────────────────────────────────────────────────────────────── */

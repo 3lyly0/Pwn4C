@@ -61,46 +61,12 @@ uint32_t op_alloc_id(daemon_t *d)
     return d->next_op_id;
 }
 
-static void op_send_ok(daemon_t *d, const char *id, const char *data_json)
-{
-    char buf[1024];
-    (void)snprintf(buf, sizeof(buf),
-        "{\"id\":\"%s\",\"status\":\"ok\",\"data\":%s}\n", id, data_json);
-    ctrl_send(d, buf);
-}
-
-static void op_send_error(daemon_t *d, const char *id, const char *code, const char *msg)
-{
-    char buf[512];
-    (void)snprintf(buf, sizeof(buf),
-        "{\"id\":\"%s\",\"status\":\"error\",\"error\":{\"code\":\"%s\",\"message\":\"%s\"}}\n",
-        id, code, msg);
-    ctrl_send(d, buf);
-}
-
 static void sta_emit(daemon_t *d, const char *state, int pct, bool terminal, bool ok,
                      const char *error_code, const char *message)
 {
-    char ev[1024];
-    char essid[96];
-    char emsg[160];
-
-    util_json_escape(s.job.ssid, essid, sizeof(essid));
-    util_json_escape(message ? message : "", emsg, sizeof(emsg));
-    (void)snprintf(ev, sizeof(ev),
-        "{\"id\":null,\"event\":\"WIFI_CONNECT_PROGRESS\",\"data\":{"
-        "\"op_id\":%u,\"state\":\"%s\",\"progress_pct\":%d,"
-        "\"ssid\":\"%s\",\"share\":%s,\"terminal\":%s,\"ok\":%s,"
-        "\"error_code\":\"%s\",\"message\":\"%s\"%s}}\n",
-        s.op_id, state, pct, essid,
-        s.share ? "true" : "false",
-        terminal ? "true" : "false",
-        ok ? "true" : "false",
-        error_code ? error_code : "",
-        emsg,
-        d->mock_mode ? ",\"mock\":true" : "");
+    ctrl_event_wifi_progress(d, s.op_id, state, pct, s.job.ssid, s.share,
+                             terminal, ok, error_code, message, d->mock_mode);
     s.pct = pct;
-    ctrl_send(d, ev);
 }
 
 static void sta_clear(void)
@@ -142,18 +108,17 @@ int sta_fsm_start(daemon_t *d, const char *id, const char *ssid, const char *psk
 {
     sta_apply_t job;
     int prep;
-    char data[320];
-    char essid[96];
 
     if (sta_fsm_busy() || upgrade_fsm_busy()) {
-        op_send_error(d, id, "ALREADY_RUNNING",
-                      "a wifi or upgrade operation is already in progress");
+        ctrl_reply_error(d, id, "ALREADY_RUNNING",
+                         "a wifi or upgrade operation is already in progress");
         return -1;
     }
     prep = wifi_sta_prepare(d, ssid, psk, bssid, encryption, mac, share, &job);
     if (prep != 0) {
-        op_send_error(d, id, prep == -2 ? "INTERFACE_ERROR" : "INVALID_PARAMS",
-                      wifi_sta_last_error());
+        ctrl_reply_error(d, id,
+                         prep == -2 ? "INTERFACE_ERROR" : "INVALID_PARAMS",
+                         wifi_sta_last_error());
         return -1;
     }
 
@@ -168,13 +133,17 @@ int sta_fsm_start(daemon_t *d, const char *id, const char *ssid, const char *psk
     s.state = d->mock_mode ? ST_IDLE : ST_TEARDOWN;
     s.state_ms = s.mock_last_ms;
 
-    util_json_escape(job.ssid, essid, sizeof(essid));
-    (void)snprintf(data, sizeof(data),
-        "{\"accepted\":true,\"op\":\"wifi_connect\",\"op_id\":%u,"
-        "\"connecting\":true,\"ssid\":\"%s\",\"share\":%s%s}",
-        s.op_id, essid, s.share ? "true" : "false",
-        d->mock_mode ? ",\"mock\":true" : "");
-    op_send_ok(d, id, data);
+    {
+        pwn4c_v1_WifiConnectData msg = pwn4c_v1_WifiConnectData_init_zero;
+        msg.accepted = true;
+        ctrl_copy_str(msg.op, sizeof(msg.op), "wifi_connect");
+        msg.op_id = (int32_t)s.op_id;
+        msg.connecting = true;
+        ctrl_copy_str(msg.ssid, sizeof(msg.ssid), s.job.ssid);
+        msg.share = s.share;
+        msg.mock = d->mock_mode;
+        ctrl_reply_wifi_connect(d, id, &msg);
+    }
     return 0;
 }
 

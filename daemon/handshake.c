@@ -262,6 +262,14 @@ static void hs_hex(const uint8_t *data, size_t len, char *out)
     out[len * 2] = '\0';
 }
 
+static void hs_copy_str(char *dst, size_t cap, const char *src)
+{
+    size_t i;
+    if (!src) { src = ""; }
+    for (i = 0; i + 1u < cap && src[i] != '\0'; i++) { dst[i] = src[i]; }
+    dst[i] = '\0';
+}
+
 static bool hs_append(char *out, size_t out_sz, size_t *used,
                       const char *fmt, ...)
 {
@@ -392,6 +400,103 @@ const char *hs_report(int offset, bool reset, int *total_out)
     (void)hs_append(s_report, sizeof(s_report), &used, "]}");
 
     return s_report;
+}
+
+int hs_fill(pwn4c_v1_HandshakesData *out, int offset, bool reset)
+{
+    size_t order[HS_MAX_PAIRS];
+    size_t n_ready = 0;
+    size_t tracked = 0;
+    size_t start;
+    size_t end;
+    size_t i;
+    size_t j;
+
+    if (!out) { return -1; }
+    *out = (pwn4c_v1_HandshakesData)pwn4c_v1_HandshakesData_init_zero;
+
+    if (reset) { hs_reset(); }
+
+    for (i = 0; i < HS_MAX_PAIRS; i++) {
+        if (!s_pairs[i].used) { continue; }
+        tracked++;
+        if (!hs_pair_ready(&s_pairs[i])) { continue; }
+
+        j = n_ready;
+        while (j > 0 && s_pairs[order[j - 1]].first_ms > s_pairs[i].first_ms) {
+            order[j] = order[j - 1];
+            j--;
+        }
+        order[j] = i;
+        n_ready++;
+    }
+
+    start = (offset > 0) ? (size_t)offset : 0;
+    if (start > n_ready) { start = n_ready; }
+    end = start + HS_JSON_PAIRS;
+    if (end > n_ready) { end = n_ready; }
+
+    out->count = (int32_t)n_ready;
+    out->tracked = (int32_t)tracked;
+    out->offset = (int32_t)start;
+    out->returned = (int32_t)(end - start);
+    out->truncated = (end < n_ready);
+    out->handshakes_count = 0;
+
+    for (i = start; i < end; i++) {
+        const hs_pair_t *p = &s_pairs[order[i]];
+        pwn4c_v1_Handshake *h = &out->handshakes[out->handshakes_count];
+        char bssid_s[18];
+        char sta_s[18];
+        char ssid_hex[SCAN_SSID_MAX * 2 + 1];
+        char anonce_hex[65];
+        char mic_hex[33];
+        char pmkid_hex[33];
+        char eapol_hex[HS_EAPOL_MAX * 2 + 1];
+        const char *ssid;
+        size_t ssid_len = 0;
+        size_t copy_len;
+        int    mp = -1;
+
+        util_mac_to_str(p->bssid, bssid_s, sizeof(bssid_s));
+        util_mac_to_str(p->sta, sta_s, sizeof(sta_s));
+
+        ssid = hs_ssid_for(p->bssid, &ssid_len);
+        hs_hex((const uint8_t *)ssid, ssid_len, ssid_hex);
+
+        anonce_hex[0] = '\0';
+        mic_hex[0]    = '\0';
+        pmkid_hex[0]  = '\0';
+        eapol_hex[0]  = '\0';
+
+        if (p->has_ap) { hs_hex(p->anonce, 32, anonce_hex); }
+        if (p->has_sta) {
+            hs_hex(p->mic, 16, mic_hex);
+            hs_hex(p->sta_eapol, p->sta_eapol_len, eapol_hex);
+            if (p->has_ap) { mp = hs_message_pair(p); }
+        }
+        if (p->has_pmkid) { hs_hex(p->pmkid, 16, pmkid_hex); }
+
+        hs_copy_str(h->bssid, sizeof(h->bssid), bssid_s);
+        hs_copy_str(h->sta, sizeof(h->sta), sta_s);
+        copy_len = ssid_len;
+        if (copy_len > sizeof(h->ssid) - 1u) { copy_len = sizeof(h->ssid) - 1u; }
+        memcpy(h->ssid, ssid, copy_len);
+        h->ssid[copy_len] = '\0';
+        h->ssid_len = (int32_t)ssid_len;
+        hs_copy_str(h->ssid_hex, sizeof(h->ssid_hex), ssid_hex);
+        h->message_pair = mp;
+        h->frames = (int32_t)p->frames;
+        hs_copy_str(h->anonce, sizeof(h->anonce), anonce_hex);
+        hs_copy_str(h->mic, sizeof(h->mic), mic_hex);
+        hs_copy_str(h->pmkid, sizeof(h->pmkid), pmkid_hex);
+        hs_copy_str(h->eapol, sizeof(h->eapol), eapol_hex);
+        h->eapol_len = (int32_t)p->sta_eapol_len;
+
+        out->handshakes_count++;
+    }
+
+    return 0;
 }
 
 /* ── Mock mode ────────────────────────────────────────────────────────────── */

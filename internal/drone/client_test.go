@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -15,12 +14,20 @@ import (
 
 func bufioReader(conn net.Conn) *bufio.Reader { return bufio.NewReader(conn) }
 
-func extractID(line []byte) string {
-	m := regexp.MustCompile(`"id":"([^"]+)"`).FindSubmatch(line)
-	if m == nil {
-		return ""
-	}
-	return string(m[1])
+func bufferOverflowEvent() *protocolv1.Frame {
+	return &protocolv1.Frame{Body: &protocolv1.Frame_Event{Event: &protocolv1.Event{
+		Event: "BUFFER_OVERFLOW",
+		Data: &protocolv1.Event_BufferOverflow{BufferOverflow: &protocolv1.BufferOverflowData{
+			DroppedFrames: 3, BufferSizeBytes: 262144, Channel: 6,
+		}},
+	}}}
+}
+
+func idleResponse(id string) *protocolv1.Frame {
+	return &protocolv1.Frame{Body: &protocolv1.Frame_Response{Response: &protocolv1.Response{
+		Id: id, Status: protocolv1.Status_STATUS_OK,
+		Data: &protocolv1.Response_StatusData{StatusData: &protocolv1.StatusData{State: "idle"}},
+	}}}
 }
 
 func TestConnectControlHonorsCancel(t *testing.T) {
@@ -91,11 +98,9 @@ func TestDoSkipsEventThenMatchesID(t *testing.T) {
 			return
 		}
 		defer c.Close()
-		buf := make([]byte, 1024)
-		n, _ := c.Read(buf)
-		id := extractID(buf[:n])
-		_, _ = c.Write([]byte("{\"id\":null,\"event\":\"BUFFER_OVERFLOW\",\"data\":{\"dropped_frames\":3,\"buffer_size_bytes\":262144,\"channel\":6}}\n"))
-		_, _ = c.Write([]byte("{\"id\":\"" + id + "\",\"status\":\"ok\",\"data\":{\"state\":\"idle\"}}\n"))
+		id := readRequestID(t, c)
+		writeFrame(t, c, bufferOverflowEvent())
+		writeFrame(t, c, idleResponse(id))
 	}()
 
 	conn, err := net.Dial("tcp", ln.Addr().String())
@@ -141,15 +146,12 @@ func TestDoReturnsMatchedReplyAfterCancel(t *testing.T) {
 			return
 		}
 		defer c.Close()
-		buf := make([]byte, 1024)
-		n, _ := c.Read(buf)
-		id := extractID(buf[:n])
-		_, _ = c.Write([]byte("{\"id\":null,\"event\":\"BUFFER_OVERFLOW\",\"data\":{\"dropped_frames\":3,\"buffer_size_bytes\":262144,\"channel\":6}}\n"))
-		_, _ = c.Write([]byte("{\"id\":\"" + id + "\",\"status\":\"ok\",\"data\":{\"state\":\"idle\"}}\n"))
+		id := readRequestID(t, c)
+		writeFrame(t, c, bufferOverflowEvent())
+		writeFrame(t, c, idleResponse(id))
 
-		n, _ = c.Read(buf)
-		id2 := extractID(buf[:n])
-		_, _ = c.Write([]byte("{\"id\":\"" + id2 + "\",\"status\":\"ok\",\"data\":{\"state\":\"idle\"}}\n"))
+		id2 := readRequestID(t, c)
+		writeFrame(t, c, idleResponse(id2))
 	}()
 
 	conn, err := net.Dial("tcp", ln.Addr().String())

@@ -13,22 +13,61 @@ import (
 	"time"
 
 	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
+	"github.com/3lyly0/Pwn4C/internal/protocol/wire"
 )
 
-func readReq(t *testing.T, c net.Conn) (id string, raw string) {
+func readReq(t *testing.T, c net.Conn) (id string, req *protocolv1.Request) {
 	t.Helper()
 	_ = c.SetReadDeadline(time.Now().Add(2 * time.Second))
-	line, err := bufio.NewReader(c).ReadString('\n')
+	frame, err := wire.ReadFrame(c)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("read request: %v", err)
 	}
-	i := strings.Index(line, `"id":"`)
-	if i < 0 {
-		t.Fatalf("no id in %s", line)
+	req = frame.GetRequest()
+	if req == nil {
+		t.Fatalf("frame is not a request: %v", frame)
 	}
-	rest := line[i+6:]
-	j := strings.IndexByte(rest, '"')
-	return rest[:j], line
+	return req.GetId(), req
+}
+
+func wifiConnectReply(id, ssid string, opID int32, share bool) *protocolv1.Frame {
+	return &protocolv1.Frame{Body: &protocolv1.Frame_Response{Response: &protocolv1.Response{
+		Id: id, Status: protocolv1.Status_STATUS_OK,
+		Data: &protocolv1.Response_WifiConnect{WifiConnect: &protocolv1.WifiConnectData{
+			Accepted: true, Op: "wifi_connect", OpId: opID,
+			Connecting: true, Ssid: ssid, Share: share,
+		}},
+	}}}
+}
+
+func wifiProgress(opID int32, state string, pct int32, ssid string, share, terminal, ok bool, code, msg string) *protocolv1.Frame {
+	return &protocolv1.Frame{Body: &protocolv1.Frame_Event{Event: &protocolv1.Event{
+		Event: "WIFI_CONNECT_PROGRESS",
+		Data: &protocolv1.Event_WifiConnectProgress{WifiConnectProgress: &protocolv1.WifiConnectProgress{
+			OpId: opID, State: state, ProgressPct: pct, Ssid: ssid, Share: share,
+			Terminal: terminal, Ok: ok, ErrorCode: code, Message: msg,
+		}},
+	}}}
+}
+
+func upgradeReply(id string, opID int32) *protocolv1.Frame {
+	return &protocolv1.Frame{Body: &protocolv1.Frame_Response{Response: &protocolv1.Response{
+		Id: id, Status: protocolv1.Status_STATUS_OK,
+		Data: &protocolv1.Response_Upgrade{Upgrade: &protocolv1.UpgradeData{
+			Accepted: true, Op: "upgrade", OpId: opID,
+			Message: "upgrade accepted", Rebooting: false,
+		}},
+	}}}
+}
+
+func upgradeProgress(opID int32, state string, pct, done, total int32, terminal, ok, rebooting bool) *protocolv1.Frame {
+	return &protocolv1.Frame{Body: &protocolv1.Frame_Event{Event: &protocolv1.Event{
+		Event: "UPGRADE_PROGRESS",
+		Data: &protocolv1.Event_UpgradeProgress{UpgradeProgress: &protocolv1.UpgradeProgress{
+			OpId: opID, State: state, ProgressPct: pct, BytesDone: done,
+			BytesTotal: total, Terminal: terminal, Ok: ok, Rebooting: rebooting,
+		}},
+	}}}
 }
 
 func TestWaitWifiConnectProgressAndTerminal(t *testing.T) {
@@ -44,11 +83,11 @@ func TestWaitWifiConnectProgressAndTerminal(t *testing.T) {
 		}
 		defer c.Close()
 		id, _ := readReq(t, c)
-		_, _ = c.Write([]byte(`{"id":"` + id + `","status":"ok","data":{"accepted":true,"op":"wifi_connect","op_id":7,"connecting":true,"ssid":"lab","share":true}}` + "\n"))
-		_, _ = c.Write([]byte(`{"id":null,"event":"WIFI_CONNECT_PROGRESS","data":{"op_id":7,"state":"applying","progress_pct":25,"ssid":"lab","share":true,"terminal":false,"ok":false,"error_code":"","message":""}}` + "\n"))
-		_, _ = c.Write([]byte(`{"id":null,"event":"WIFI_CONNECT_PROGRESS","data":{"op_id":7,"state":"connected","progress_pct":100,"ssid":"lab","share":true,"terminal":true,"ok":true,"error_code":"","message":""}}` + "\n"))
+		writeFrame(t, c, wifiConnectReply(id, "lab", 7, true))
+		writeFrame(t, c, wifiProgress(7, "applying", 25, "lab", true, false, false, "", ""))
+		writeFrame(t, c, wifiProgress(7, "connected", 100, "lab", true, true, true, "", ""))
 		id2, _ := readReq(t, c)
-		_, _ = c.Write([]byte(`{"id":"` + id2 + `","status":"ok","data":{"state":"idle"}}` + "\n"))
+		writeFrame(t, c, idleResponse(id2))
 	}()
 
 	conn, err := net.Dial("tcp", ln.Addr().String())
@@ -96,8 +135,9 @@ func TestWaitWifiConnectTerminalErrorKeepsSocket(t *testing.T) {
 		}
 		defer c.Close()
 		id, _ := readReq(t, c)
-		_, _ = c.Write([]byte(`{"id":"` + id + `","status":"ok","data":{"accepted":true,"op":"wifi_connect","op_id":3,"connecting":true,"ssid":"mock-fail","share":false}}` + "\n"))
-		_, _ = c.Write([]byte(`{"id":null,"event":"WIFI_CONNECT_PROGRESS","data":{"op_id":3,"state":"failed","progress_pct":50,"ssid":"mock-fail","share":false,"terminal":true,"ok":false,"error_code":"INTERFACE_ERROR","message":"station profile was not applied"}}` + "\n"))
+		writeFrame(t, c, wifiConnectReply(id, "mock-fail", 3, false))
+		writeFrame(t, c, wifiProgress(3, "failed", 50, "mock-fail", false, true, false,
+			"INTERFACE_ERROR", "station profile was not applied"))
 	}()
 	conn, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
@@ -128,8 +168,8 @@ func TestWaitWifiConnectCancelClosesSocket(t *testing.T) {
 		}
 		defer c.Close()
 		id, _ := readReq(t, c)
-		_, _ = c.Write([]byte(`{"id":"` + id + `","status":"ok","data":{"accepted":true,"op":"wifi_connect","op_id":1,"connecting":true,"ssid":"lab","share":true}}` + "\n"))
-		_, _ = c.Write([]byte(`{"id":null,"event":"WIFI_CONNECT_PROGRESS","data":{"op_id":1,"state":"applying","progress_pct":25,"ssid":"lab","share":true,"terminal":false,"ok":false,"error_code":"","message":""}}` + "\n"))
+		writeFrame(t, c, wifiConnectReply(id, "lab", 1, true))
+		writeFrame(t, c, wifiProgress(1, "applying", 25, "lab", true, false, false, "", ""))
 		// Hold the socket open until the cancelled wait closes it.
 		_, _ = c.Read(make([]byte, 1))
 	}()
@@ -170,7 +210,12 @@ func TestWifiConnectRejectsLegacyReply(t *testing.T) {
 		}
 		defer c.Close()
 		id, _ := readReq(t, c)
-		_, _ = c.Write([]byte(`{"id":"` + id + `","status":"ok","data":{"connecting":true,"ssid":"lab","share":true}}` + "\n"))
+		writeFrame(t, c, &protocolv1.Frame{Body: &protocolv1.Frame_Response{Response: &protocolv1.Response{
+			Id: id, Status: protocolv1.Status_STATUS_OK,
+			Data: &protocolv1.Response_WifiConnect{WifiConnect: &protocolv1.WifiConnectData{
+				Connecting: true, Ssid: "lab", Share: true,
+			}},
+		}}})
 	}()
 	conn, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
@@ -280,9 +325,9 @@ func TestWaitUpgradeProgressAndTerminal(t *testing.T) {
 		}
 		defer c.Close()
 		id, _ := readReq(t, c)
-		_, _ = c.Write([]byte(`{"id":"` + id + `","status":"ok","data":{"accepted":true,"op":"upgrade","op_id":4,"message":"upgrade accepted","rebooting":false}}` + "\n"))
-		_, _ = c.Write([]byte(`{"id":null,"event":"UPGRADE_PROGRESS","data":{"op_id":4,"state":"downloading","progress_pct":25,"bytes_done":131072,"bytes_total":524288,"terminal":false,"ok":false,"rebooting":false,"error_code":"","message":""}}` + "\n"))
-		_, _ = c.Write([]byte(`{"id":null,"event":"UPGRADE_PROGRESS","data":{"op_id":4,"state":"rebooting","progress_pct":100,"bytes_done":524288,"bytes_total":524288,"terminal":true,"ok":true,"rebooting":true,"error_code":"","message":""}}` + "\n"))
+		writeFrame(t, c, upgradeReply(id, 4))
+		writeFrame(t, c, upgradeProgress(4, "downloading", 25, 131072, 524288, false, false, false))
+		writeFrame(t, c, upgradeProgress(4, "rebooting", 100, 524288, 524288, true, true, true))
 	}()
 	conn, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
@@ -323,8 +368,8 @@ func TestWaitUpgradeCancelClosesSocket(t *testing.T) {
 		}
 		defer c.Close()
 		id, _ := readReq(t, c)
-		_, _ = c.Write([]byte(`{"id":"` + id + `","status":"ok","data":{"accepted":true,"op":"upgrade","op_id":9,"message":"upgrade accepted","rebooting":false}}` + "\n"))
-		_, _ = c.Write([]byte(`{"id":null,"event":"UPGRADE_PROGRESS","data":{"op_id":9,"state":"downloading","progress_pct":10,"bytes_done":1,"bytes_total":524288,"terminal":false,"ok":false,"rebooting":false,"error_code":"","message":""}}` + "\n"))
+		writeFrame(t, c, upgradeReply(id, 9))
+		writeFrame(t, c, upgradeProgress(9, "downloading", 10, 1, 524288, false, false, false))
 		// Hold the socket open until the cancelled wait closes it.
 		_, _ = c.Read(make([]byte, 1))
 	}()

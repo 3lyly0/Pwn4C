@@ -5,6 +5,9 @@ import json, os, socket, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = os.path.join(ROOT, "pwn4cd")
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wire_v2
+
 def fail(msg):
     print("FAIL " + msg)
     return 1
@@ -25,17 +28,10 @@ def main():
 
         def send(obj):
             nonlocal pending
-            ctrl.sendall((json.dumps(obj) + "\n").encode())
+            ctrl.sendall(wire_v2.encode_request(obj))
             while True:
-                while b"\n" not in pending:
-                    chunk = ctrl.recv(65536)
-                    if not chunk:
-                        raise RuntimeError("closed")
-                    pending += chunk
-                line, _, pending = pending.partition(b"\n")
-                if not line.strip():
-                    continue
-                msg = json.loads(line.decode())
+                blob, pending = wire_v2.read_frame(ctrl, pending)
+                msg = wire_v2.decode_frame(blob)
                 if msg.get("event"):
                     continue
                 return msg

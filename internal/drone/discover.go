@@ -15,7 +15,7 @@ const (
 	DefaultControlPort   = 4444
 	DefaultStreamPort    = 5555
 	DefaultBroadcastAddr = "255.255.255.255"
-	ProtocolVersion      = 1
+	ProtocolVersion      = 2
 )
 
 // DiscoverRequest represents the JSON packet broadcasted by Host

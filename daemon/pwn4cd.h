@@ -36,7 +36,7 @@
 #define CTRL_PORT           4444        /* TCP control                        */
 #define STREAM_PORT         5555        /* UDP frame stream                   */
 
-#define PROTO_VERSION       1
+#define PROTO_VERSION       2
 
 /* Ring-buffer capacity (bytes): must be power-of-two for mask trick */
 #define RING_BYTES          (512u * 1024u)  /* 512 KiB — 8x burst headroom   */
@@ -419,7 +419,7 @@ typedef struct {
     bool     wps_locked;
 } scan_net_t;
 
-int     scan_run(daemon_t *d, int dwell_ms, char *out_json, size_t out_sz);
+int     scan_fill(daemon_t *d, int dwell_ms, pwn4c_v1_WifiScanData *out);
 int     scan_parse_beacon(const uint8_t *frame, size_t len,
                           int fallback_channel, scan_net_t *out);
 
@@ -475,6 +475,8 @@ void        cl_mock_inject(daemon_t *d);
 int         cl_tracked_count(void);
 /* Serialise up to CL_JSON_PAGE stations into a static buffer. */
 const char *cl_report(int offset, bool reset, int *total_out);
+/* Fill up to CL_JSON_PAGE stations into a typed response. 0 ok, -1 failure. */
+int         cl_fill(pwn4c_v1_ClientsData *out, int offset, bool reset);
 
 /* ── EAPOL-Key capture (harvest) ──────────────────────────────────────────── */
 /* The 4-way handshake is tiny (95-byte body plus key data), so 256 bytes per
@@ -514,6 +516,8 @@ void        hs_mock_inject(daemon_t *d);
 int         hs_ready_count(void);
 /* Serialise up to HS_JSON_PAIRS ready pairs into a static buffer. */
 const char *hs_report(int offset, bool reset, int *total_out);
+/* Fill up to HS_JSON_PAIRS ready pairs into a typed response. 0 ok, -1 failure. */
+int         hs_fill(pwn4c_v1_HandshakesData *out, int offset, bool reset);
 
 /* critical/eapol_ring.c — bounded copy of EAPOL/PMKID frames. */
 #define CRIT_SLOTS      32u
@@ -532,9 +536,9 @@ int      crit_copy_nth(int nth, uint32_t *seq, bool *pmkid, int *channel,
 int      crit_copy_oldest_unpushed(uint32_t *seq, bool *pmkid, int *channel,
                                    uint8_t *dst, uint16_t dst_cap, uint16_t *len);
 
-/* critical/flush.c — NDJSON for the event, the pull, and the ack. */
-const char *crit_frames_json(int limit);
-const char *crit_ack_json(uint32_t through_seq);
+/* critical/flush.c — typed event, pull, and ack for the critical ring. */
+void        crit_fill_page(pwn4c_v1_CriticalFramesData *out, int limit);
+void        crit_fill_ack(pwn4c_v1_AckCriticalFramesData *out, uint32_t through_seq);
 void        crit_flush(daemon_t *d);
 
 /* wifi_sta.c — managed station mode (WIFI_CONNECT / STATUS / DISCONNECT)   */
@@ -557,7 +561,7 @@ const char *wifi_sta_last_error(void);
 /* UCI commit script only. No wifi up, no sleep, no ifup. 0 ok, -1 overflow. */
 int         wifi_sta_format_apply_cmd(const sta_apply_t *job, char *cmd, size_t n);
 
-int     wifi_sta_status(daemon_t *d, char *out_json, size_t out_sz);
+int     wifi_sta_fill(daemon_t *d, pwn4c_v1_WifiStatusData *out);
 int     wifi_sta_disconnect(daemon_t *d);
 
 /* wifi/sta_fsm.c — non-blocking WIFI_CONNECT */
@@ -588,12 +592,13 @@ int         rogue_start(daemon_t *d, const char *ssid, const char *bssid,
                         int channel, const char *passphrase, bool hidden);
 int         rogue_stop(daemon_t *d);
 const char *rogue_report(daemon_t *d);
+void        rogue_fill(daemon_t *d, pwn4c_v1_RogueApData *out);
 const char *rogue_error(void);
 
 /* mock.c */
 void    mock_run(daemon_t *d);
-void    mock_scan_json(char *out, size_t n);
-void    mock_sta_status_json(char *out, size_t n);
+void    mock_scan_fill(pwn4c_v1_WifiScanData *out);
+void    mock_sta_status_fill(pwn4c_v1_WifiStatusData *out);
 
 typedef struct {
     bool        terminal;

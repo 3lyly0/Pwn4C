@@ -86,17 +86,16 @@ void ctrl_teardown_monitor(daemon_t *d)
                                                : "left DOWN");
     }
 }
-void cmd_start_monitor(daemon_t *d, const char *id, const char *params)
+void cmd_start_monitor(daemon_t *d, const char *id,
+                       const pwn4c_v1_StartMonitorParams *p)
 {
-    int  channel = 1;
-    bool persist = false;
-    int  ttl_sec = 0;
-    char ht_mode[16];
-    char data[256];
+    int  channel = (p && p->has_channel) ? (int)p->channel : 1;
+    bool persist = (p && p->has_persist) ? p->persist : false;
+    int  ttl_sec = (p && p->has_ttl_sec) ? (int)p->ttl_sec : 0;
     char stream_target[48];
 
     if (d->state == STATE_MONITORING || d->state == STATE_INJECTING) {
-        send_error(d, id, "ALREADY_MONITORING",
+        ctrl_reply_error(d, id, "ALREADY_MONITORING",
                    "Monitor mode is already active");
         return;
     }
@@ -104,29 +103,26 @@ void cmd_start_monitor(daemon_t *d, const char *id, const char *params)
     /* The twin owns the phy's AP side; a fresh capture session would move the
      * channel out from under hostapd. */
     if (d->rogue.active) {
-        send_error(d, id, "ROGUE_AP_ACTIVE",
+        ctrl_reply_error(d, id, "ROGUE_AP_ACTIVE",
                    "A rogue AP is running; stop it before starting monitor mode");
         return;
     }
 
     /* Optional channel param */
-    if (json_get_int(params, "channel", &channel) < 0) { channel = 1; }
     if (channel < CHAN_MIN || channel > CHAN_MAX) {
-        send_error(d, id, "INVALID_CHANNEL",
-                   "Channel outside allowed range (1-13)");
+        ctrl_reply_error(d, id, "INVALID_CHANNEL",
+                         "Channel outside allowed range (1-13)");
         return;
     }
 
     /* ht_mode: only HT20 supported; warn if other requested but continue */
-    if (json_get_str(params, "ht_mode", ht_mode, sizeof(ht_mode)) == 0) {
-        if (strcmp(ht_mode, "HT20") != 0) {
-            util_log("ctrl", "ht_mode %s unsupported; forcing HT20", ht_mode);
-        }
+    if (p && p->has_ht_mode && strcmp(p->ht_mode, "HT20") != 0) {
+        util_log("ctrl", "ht_mode %s unsupported; forcing HT20", p->ht_mode);
     }
 
     /* Enter monitor mode */
     if (radio_enter_monitor(d, channel) < 0) {
-        send_error(d, id, "INTERFACE_ERROR",
+        ctrl_reply_error(d, id, "INTERFACE_ERROR",
                    "Failed to configure monitor mode");
         return;
     }
@@ -134,7 +130,7 @@ void cmd_start_monitor(daemon_t *d, const char *id, const char *params)
     /* Open capture socket */
     if (capture_open(d) < 0) {
         (void)radio_exit_monitor(d);
-        send_error(d, id, "INTERFACE_ERROR",
+        ctrl_reply_error(d, id, "INTERFACE_ERROR",
                    "Failed to open capture socket");
         return;
     }
@@ -144,7 +140,7 @@ void cmd_start_monitor(daemon_t *d, const char *id, const char *params)
         d->hop_enabled = false;
         capture_close(d);
         (void)radio_exit_monitor(d);
-        send_error(d, id, "INTERFACE_ERROR",
+        ctrl_reply_error(d, id, "INTERFACE_ERROR",
                    "Failed to open stream socket");
         return;
     }
@@ -170,8 +166,8 @@ void cmd_start_monitor(daemon_t *d, const char *id, const char *params)
      * control client goes away (useful for a detached listen); `ttl_sec`
      * guarantees the radio is restored even if nobody ever reconnects.
      */
-    (void)json_get_bool(params, "persist", &persist);
-    (void)json_get_int(params, "ttl_sec", &ttl_sec);
+    (void)persist;
+    (void)ttl_sec;
     d->monitor_persist = persist;
     if (ttl_sec < 0) { ttl_sec = 0; }
     if (ttl_sec > 86400) { ttl_sec = 86400; }
@@ -181,14 +177,12 @@ void cmd_start_monitor(daemon_t *d, const char *id, const char *params)
 
     /* Apply BPF frame filter if requested in start params (§3.4) */
     {
-        bool mgmt_only = false;
-        char bssid_str[32];
+        bool mgmt_only = (p && p->has_mgmt_only) ? p->mgmt_only : false;
         uint8_t bssid[6];
         bool has_bssid = false;
 
-        (void)json_get_bool(params, "mgmt_only", &mgmt_only);
-        if (json_get_str(params, "bssid", bssid_str, sizeof(bssid_str)) == 0) {
-            if (util_parse_mac(bssid_str, bssid) == 0) {
+        if (p && p->has_bssid && p->bssid[0] != '\0') {
+            if (util_parse_mac(p->bssid, bssid) == 0) {
                 has_bssid = true;
             }
         }
@@ -205,22 +199,26 @@ void cmd_start_monitor(daemon_t *d, const char *id, const char *params)
                        inet_ntoa(ia), STREAM_PORT);
     }
 
-    (void)snprintf(data, sizeof(data),
-        "{\"monitor_active\":true,\"channel\":%d,\"stream_target\":\"%s\","
-        "\"persist\":%s,\"ttl_sec\":%d}",
-        channel, stream_target,
-        d->monitor_persist ? "true" : "false", d->monitor_ttl_sec);
-    send_ok(d, id, data);
+    {
+        pwn4c_v1_StartMonitorData msg = pwn4c_v1_StartMonitorData_init_zero;
+        msg.monitor_active = true;
+        msg.channel = channel;
+        ctrl_copy_str(msg.stream_target, sizeof(msg.stream_target),
+                      stream_target);
+        msg.persist = d->monitor_persist;
+        msg.ttl_sec = d->monitor_ttl_sec;
+        ctrl_reply_start_monitor(d, id, &msg);
+    }
 }
 
 void cmd_stop_monitor(daemon_t *d, const char *id)
 {
-    char data[128];
+    pwn4c_v1_StopMonitorData msg = pwn4c_v1_StopMonitorData_init_zero;
 
     if (d->state != STATE_MONITORING && d->state != STATE_INJECTING
         && d->radio_mode != RADIO_MONITOR) {
-        send_error(d, id, "NOT_MONITORING",
-                   "Monitor mode is not active");
+        ctrl_reply_error(d, id, "NOT_MONITORING",
+                         "Monitor mode is not active");
         return;
     }
 
@@ -228,50 +226,48 @@ void cmd_stop_monitor(daemon_t *d, const char *id)
 
     d->state = STATE_CONNECTED;
 
-    (void)snprintf(data, sizeof(data),
-        "{\"monitor_active\":false,"
-        "\"frames_captured\":%llu,"
-        "\"frames_dropped\":%llu}",
-        (unsigned long long)d->frames_captured,
-        (unsigned long long)d->frames_dropped);
-    send_ok(d, id, data);
+    msg.monitor_active = false;
+    msg.frames_captured = d->frames_captured;
+    msg.frames_dropped = d->frames_dropped;
+    ctrl_reply_stop_monitor(d, id, &msg);
 }
 
-void cmd_set_filter(daemon_t *d, const char *id, const char *params)
+void cmd_set_filter(daemon_t *d, const char *id,
+                    const pwn4c_v1_SetFilterParams *p)
 {
-    char bssid_str[32];
     uint8_t bssid[6];
     bool has_bssid = false;
-    bool mgmt_only = false;
-    bool reset = false;
-    char data[128];
+    bool mgmt_only = (p && p->has_mgmt_only) ? p->mgmt_only : false;
+    bool reset = (p && p->has_reset) ? p->reset : false;
 
-    (void)json_get_bool(params, "reset", &reset);
     if (reset) {
+        pwn4c_v1_SetFilterData msg = pwn4c_v1_SetFilterData_init_zero;
         (void)capture_set_filter(d, false, NULL);
-        send_ok(d, id, "{\"filter_active\":false}");
+        msg.filter_active = false;
+        ctrl_reply_set_filter(d, id, &msg);
         return;
     }
 
-    (void)json_get_bool(params, "mgmt_only", &mgmt_only);
-
-    if (json_get_str(params, "bssid", bssid_str, sizeof(bssid_str)) == 0) {
-        if (util_parse_mac(bssid_str, bssid) < 0) {
-            send_error(d, id, "INVALID_BSSID", "Malformed BSSID MAC address");
+    if (p && p->has_bssid && p->bssid[0] != '\0') {
+        if (util_parse_mac(p->bssid, bssid) < 0) {
+            ctrl_reply_error(d, id, "INVALID_BSSID",
+                             "Malformed BSSID MAC address");
             return;
         }
         has_bssid = true;
     }
 
     if (capture_set_filter(d, mgmt_only, has_bssid ? bssid : NULL) < 0) {
-        send_error(d, id, "FILTER_ERROR", "Failed to attach BPF filter");
+        ctrl_reply_error(d, id, "FILTER_ERROR",
+                         "Failed to attach BPF filter");
         return;
     }
 
-    (void)snprintf(data, sizeof(data),
-        "{\"filter_active\":%s,\"mgmt_only\":%s,\"bssid_filtered\":%s}",
-        d->filter_active ? "true" : "false",
-        d->filter_mgmt_only ? "true" : "false",
-        d->filter_bssid_set ? "true" : "false");
-    send_ok(d, id, data);
+    {
+        pwn4c_v1_SetFilterData msg = pwn4c_v1_SetFilterData_init_zero;
+        msg.filter_active = d->filter_active;
+        msg.mgmt_only = d->filter_mgmt_only;
+        msg.bssid_filtered = d->filter_bssid_set;
+        ctrl_reply_set_filter(d, id, &msg);
+    }
 }

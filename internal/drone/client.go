@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/3lyly0/Pwn4C/internal/protocol/ndjson"
 	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
+	"github.com/3lyly0/Pwn4C/internal/protocol/wire"
 )
 
 // ControlClient manages the TCP control connection with pwn4cd
@@ -63,8 +63,7 @@ func (c *ControlClient) Close() error {
 // Do sends the proto request and waits for the matching reply.
 // The command string comes from the oneof. id is assigned here.
 func (c *ControlClient) Do(ctx context.Context, req *protocolv1.Request) (*BaseResponse, error) {
-	command, params, err := protocolv1.CommandOf(req)
-	if err != nil {
+	if _, _, err := protocolv1.CommandOf(req); err != nil {
 		return nil, err
 	}
 	c.mu.Lock()
@@ -72,11 +71,13 @@ func (c *ControlClient) Do(ctx context.Context, req *protocolv1.Request) (*BaseR
 	id := fmt.Sprintf("cmd-%d", c.msgSeq)
 	c.mu.Unlock()
 
-	payload, err := ndjson.MarshalRequest(id, command, params)
-	if err != nil {
+	req.Id = id
+	frame := &protocolv1.Frame{Body: &protocolv1.Frame_Request{Request: req}}
+	var buf bytes.Buffer
+	if err := wire.WriteFrame(&buf, frame); err != nil {
 		return nil, fmt.Errorf("marshal command: %w", err)
 	}
-	return c.roundTrip(ctx, id, payload)
+	return c.roundTrip(ctx, id, buf.Bytes())
 }
 
 func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte) (*BaseResponse, error) {
@@ -105,7 +106,6 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 		_ = conn.SetWriteDeadline(time.Time{})
 	}()
 
-	payload = append(payload, '\n')
 	if _, err := conn.Write(payload); err != nil {
 		if ctx.Err() != nil {
 			c.fail(ctx)
@@ -114,12 +114,12 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 		return nil, fmt.Errorf("write command: %w", err)
 	}
 
-	// Read lines until the response matching id arrives. The daemon may
+	// Read frames until the response matching id arrives. The daemon may
 	// interleave unsolicited events (e.g. BUFFER_OVERFLOW) with command
 	// replies; those must be consumed and skipped rather than mistaken for
 	// the reply, which would desynchronize the stream by one message.
 	for {
-		line, err := c.reader.ReadBytes('\n')
+		frame, err := wire.ReadFrame(c.reader)
 		if err != nil {
 			if ctx.Err() != nil {
 				c.fail(ctx)
@@ -127,41 +127,41 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 			}
 			return nil, fmt.Errorf("read response: %w", err)
 		}
-		line = bytes.TrimSpace(line)
-		if len(line) == 0 {
+		switch b := frame.Body.(type) {
+		case *protocolv1.Frame_Event:
+			c.noteEvent(asyncFrom(b.Event))
 			continue
-		}
-
-		var envelope struct {
-			ID     json.RawMessage `json:"id"`
-			Event  string          `json:"event"`
-			Status string          `json:"status"`
-		}
-		if err := json.Unmarshal(line, &envelope); err != nil {
-			return nil, fmt.Errorf("unmarshal response (%s): %w", string(line), err)
-		}
-		if envelope.Event != "" {
-			var ev AsyncEvent
-			if err := json.Unmarshal(line, &ev); err == nil {
-				c.noteEvent(ev)
+		case *protocolv1.Frame_Response:
+			if b.Response.GetId() != id {
+				continue
 			}
-			continue
+			return baseFrom(b.Response)
+		default:
+			return nil, fmt.Errorf("empty frame")
 		}
-
-		// Not a command response (no status): skip defensively.
-		if envelope.Status == "" {
-			continue
-		}
-		var resp BaseResponse
-		if err := json.Unmarshal(line, &resp); err != nil {
-			return nil, fmt.Errorf("unmarshal response (%s): %w", string(line), err)
-		}
-		if resp.ID != id {
-			// Stale reply for an earlier request; keep waiting for ours.
-			continue
-		}
-		return &resp, nil
 	}
+}
+
+func baseFrom(resp *protocolv1.Response) (*BaseResponse, error) {
+	out := &BaseResponse{ID: resp.GetId(), Status: wire.StatusString(resp.GetStatus())}
+	if resp.GetStatus() == protocolv1.Status_STATUS_ERROR {
+		out.Error = &ControlError{Code: resp.GetError().GetCode(), Message: resp.GetError().GetMessage()}
+		return out, nil
+	}
+	raw, err := wire.DataJSON(wire.ResponseData(resp))
+	if err != nil {
+		return nil, err
+	}
+	out.Data = raw
+	return out, nil
+}
+
+func asyncFrom(ev *protocolv1.Event) AsyncEvent {
+	raw, err := wire.DataJSON(wire.EventData(ev))
+	if err != nil {
+		raw = json.RawMessage([]byte("{}"))
+	}
+	return AsyncEvent{Event: ev.GetEvent(), Data: raw}
 }
 
 // fail closes the socket after a cancelled wait so the next Do cannot
@@ -231,7 +231,7 @@ func (c *ControlClient) waitTerminal(ctx context.Context, eventName string, onDa
 			c.fail(ctx)
 			return err
 		}
-		line, err := c.reader.ReadBytes('\n')
+		frame, err := wire.ReadFrame(c.reader)
 		if err != nil {
 			if ctx.Err() != nil {
 				c.fail(ctx)
@@ -239,22 +239,9 @@ func (c *ControlClient) waitTerminal(ctx context.Context, eventName string, onDa
 			}
 			return fmt.Errorf("read response: %w", err)
 		}
-		line = bytes.TrimSpace(line)
-		if len(line) == 0 {
-			continue
-		}
-		var envelope struct {
-			Event  string `json:"event"`
-			Status string `json:"status"`
-		}
-		if err := json.Unmarshal(line, &envelope); err != nil {
-			return fmt.Errorf("unmarshal response (%s): %w", string(line), err)
-		}
-		if envelope.Event != "" {
-			var ev AsyncEvent
-			if err := json.Unmarshal(line, &ev); err != nil {
-				continue
-			}
+		switch b := frame.Body.(type) {
+		case *protocolv1.Frame_Event:
+			ev := asyncFrom(b.Event)
 			if c.OnEvent != nil {
 				c.OnEvent(ev)
 			}
@@ -267,13 +254,12 @@ func (c *ControlClient) waitTerminal(ctx context.Context, eventName string, onDa
 				return herr
 			}
 			continue
-		}
-		if envelope.Status == "" {
+		case *protocolv1.Frame_Response:
+			/* A command reply during a wait is for some other reader. Keep the
+			 * logic single-threaded: this client does not send during a wait,
+			 * so a response here is stale and is skipped. */
 			continue
 		}
-		/* A command reply during a wait is for some other reader. Keep the line
-		 * logic single-threaded: this client does not send during a wait, so a
-		 * status line here is stale and is skipped. */
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
@@ -152,15 +153,16 @@ func TestEveryDaemonCommandIsInTheSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := map[string]bool{}
-	for _, m := range regexp.MustCompile(`strcmp\(cmd, "([A-Z0-9_]+)"\)`).FindAllSubmatch(src, -1) {
+	for _, m := range regexp.MustCompile(`pwn4c_v1_Request_([a-z0-9_]+)_tag`).FindAllSubmatch(src, -1) {
 		found[string(m[1])] = true
 	}
 	if len(found) != len(schemaCommands) {
 		t.Fatalf("dispatch has %d commands, schema table has %d", len(found), len(schemaCommands))
 	}
 	for _, c := range schemaCommands {
-		if !found[c.name] {
-			t.Fatalf("schema command %s is not in dispatch.c", c.name)
+		tag := strings.ToLower(c.name)
+		if !found[tag] {
+			t.Fatalf("schema command %s has no dispatch arm (pwn4c_v1_Request_%s_tag)", c.name, tag)
 		}
 		got, params, err := protocolv1.CommandOf(c.req)
 		if err != nil {
@@ -187,14 +189,14 @@ func TestEveryDaemonCommandIsInTheSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(mainSrc, []byte("BUFFER_OVERFLOW")) {
+	if !bytes.Contains(mainSrc, []byte("ctrl_event_buffer_overflow")) {
 		t.Fatal("daemon/main.c no longer emits BUFFER_OVERFLOW")
 	}
 	flushSrc, ferr := os.ReadFile(filepath.Join("..", "..", "..", "daemon", "critical", "flush.c"))
 	if ferr != nil {
 		t.Fatal(ferr)
 	}
-	if !bytes.Contains(flushSrc, []byte("CRITICAL_FRAME")) {
+	if !bytes.Contains(flushSrc, []byte("ctrl_event_critical")) {
 		t.Fatal("flush.c does not emit CRITICAL_FRAME")
 	}
 	ev := &protocolv1.Event{}

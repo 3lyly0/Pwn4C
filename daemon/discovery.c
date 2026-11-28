@@ -127,7 +127,7 @@ int disc_handle(daemon_t *d)
         /* Send VERSION_MISMATCH error */
         (void)snprintf(txbuf, sizeof(txbuf),
             "{\"type\":\"ERROR\",\"code\":\"VERSION_MISMATCH\","
-            "\"message\":\"Unsupported protocol version: %d. Supported: [1]\"}\n",
+            "\"message\":\"Unsupported protocol version: %d. Supported: [2]\"}\n",
             version);
         do {
             n = sendto(d->disc_fd, txbuf, strlen(txbuf), 0,
@@ -152,7 +152,7 @@ int disc_handle(daemon_t *d)
     /* Build ANNOUNCE response */
     (void)snprintf(txbuf, sizeof(txbuf),
         "{\"type\":\"ANNOUNCE\","
-        "\"version\":1,"
+        "\"version\":%d,"
         "\"drone_id\":\"%s\","
         "\"firmware_version\":\"%s\","
         "\"hardware\":\"%s\","
@@ -170,6 +170,7 @@ int disc_handle(daemon_t *d)
         "\"control_port\":%d,"
         "\"stream_port\":%d"
         "}\n",
+        PROTO_VERSION,
         drone_id,
         DAEMON_VERSION,
         DAEMON_HARDWARE,

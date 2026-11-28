@@ -103,53 +103,6 @@ static void scan_table_sort(scan_table_t *t)
     }
 }
 
-/* ── JSON rendering ───────────────────────────────────────────────────────── */
-
-static void scan_json_append_net(char *out, size_t outsz, size_t *off,
-                                 const scan_net_t *net, int is_first)
-{
-    char escaped[SCAN_SSID_MAX * 2 + 2];
-    char bssid_str[18];
-    int  n;
-
-    util_json_escape(net->ssid, escaped, sizeof(escaped));
-    util_mac_to_str(net->bssid, bssid_str, sizeof(bssid_str));
-
-    n = snprintf(out + *off, outsz - *off,
-                 "%s{\"ssid\":\"%s\",\"bssid\":\"%s\",\"channel\":%d,"
-                 "\"signal_dbm\":%d,\"hidden\":%s",
-                 is_first ? "" : ",",
-                 escaped,
-                 bssid_str,
-                 net->channel,
-                 net->signal_dbm,
-                 net->hidden ? "true" : "false");
-    if (n < 0 || (size_t)n >= outsz - *off) { return; }
-    *off += (size_t)n;
-
-    if (net->hidden) {
-        n = snprintf(out + *off, outsz - *off, ",\"ssid_len\":%u",
-                     (unsigned)net->ssid_len);
-        if (n < 0 || (size_t)n >= outsz - *off) { return; }
-        *off += (size_t)n;
-    }
-
-    if (net->wps) {
-        n = snprintf(out + *off, outsz - *off,
-                     ",\"wps\":true,\"wps_state\":%u,\"wps_dp_id\":%u,"
-                     "\"wps_config_methods\":%u,\"wps_locked\":%s",
-                     (unsigned)net->wps_state, (unsigned)net->wps_dp_id,
-                     (unsigned)net->wps_config_methods,
-                     net->wps_locked ? "true" : "false");
-        if (n < 0 || (size_t)n >= outsz - *off) { return; }
-        *off += (size_t)n;
-    }
-
-    n = snprintf(out + *off, outsz - *off, "}");
-    if (n < 0 || (size_t)n >= outsz - *off) { return; }
-    *off += (size_t)n;
-}
-
 /* ── Public API ───────────────────────────────────────────────────────────── */
 
 /*
@@ -163,7 +116,7 @@ static void scan_json_append_net(char *out, size_t outsz, size_t *off,
  *   - idle                -> enter monitor, sweep, exit monitor (pre-state is
  *                            restored by radio_exit_monitor)
  */
-int scan_run(daemon_t *d, int dwell_ms, char *out_json, size_t out_sz)
+int scan_fill(daemon_t *d, int dwell_ms, pwn4c_v1_WifiScanData *out)
 {
     scan_table_t table;
     int64_t      deadline;
@@ -176,9 +129,10 @@ int scan_run(daemon_t *d, int dwell_ms, char *out_json, size_t out_sz)
     bool         saved_mgmt         = d->filter_mgmt_only;
     bool         saved_bssid_set    = d->filter_bssid_set;
     uint8_t      saved_bssid[6];
-    size_t       off = 0;
     size_t       i;
-    int          n;
+
+    if (!out) { return -1; }
+    *out = (pwn4c_v1_WifiScanData)pwn4c_v1_WifiScanData_init_zero;
 
     memset(&table, 0, sizeof(table));
     memcpy(saved_bssid, d->filter_bssid, sizeof(saved_bssid));
@@ -251,20 +205,38 @@ int scan_run(daemon_t *d, int dwell_ms, char *out_json, size_t out_sz)
 
     scan_table_sort(&table);
 
-    n = snprintf(out_json, out_sz,
-                 "{\"count\":%u,\"dwell_ms\":%d,\"networks\":[",
-                 (unsigned)table.count, dwell_ms);
-    if (n < 0 || (size_t)n >= out_sz) { return -1; }
-    off = (size_t)n;
+    out->count = (int32_t)table.count;
+    out->dwell_ms = dwell_ms;
+    out->networks_count = 0;
 
-    for (i = 0; i < table.count; i++) {
-        scan_json_append_net(out_json, out_sz, &off, &table.nets[i], (i == 0));
+    for (i = 0; i < table.count && i < SCAN_MAX_NETS; i++) {
+        const scan_net_t *net = &table.nets[i];
+        pwn4c_v1_WirelessNetwork *n = &out->networks[out->networks_count];
+        char bssid_str[18];
+        size_t copy_len;
+
+        util_mac_to_str(net->bssid, bssid_str, sizeof(bssid_str));
+        (void)snprintf(n->bssid, sizeof(n->bssid), "%s", bssid_str);
+
+        copy_len = net->ssid_len;
+        if (copy_len > sizeof(n->ssid) - 1u) { copy_len = sizeof(n->ssid) - 1u; }
+        memcpy(n->ssid, net->ssid, copy_len);
+        n->ssid[copy_len] = '\0';
+        n->ssid_len = (int32_t)net->ssid_len;
+        n->channel = net->channel;
+        n->signal_dbm = net->signal_dbm;
+        n->hidden = net->hidden;
+
+        if (net->wps) {
+            n->wps = true;
+            n->wps_state = (int32_t)net->wps_state;
+            n->wps_dp_id = (int32_t)net->wps_dp_id;
+            n->wps_config_methods = (int32_t)net->wps_config_methods;
+            n->wps_locked = net->wps_locked;
+        }
+
+        out->networks_count++;
     }
-
-    n = snprintf(out_json + off, out_sz - off, "]}");
-    if (n < 0 || (size_t)n >= out_sz - off) { return -1; }
-    off += (size_t)n;
-    out_json[off] = '\0';
 
     util_log("scan", "WIFI_SCAN done: %u networks in %d ms",
              (unsigned)table.count, dwell_ms);

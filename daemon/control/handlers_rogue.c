@@ -23,59 +23,72 @@
 
 /* ── Evil twin (START_ROGUE_AP / STOP_ROGUE_AP / GET_ROGUE_AP) ─────────────── */
 
-void cmd_start_rogue_ap(daemon_t *d, const char *id, const char *params)
+void cmd_start_rogue_ap(daemon_t *d, const char *id,
+                        const pwn4c_v1_StartRogueApParams *p)
 {
-    char ssid[64];
-    char bssid[32];
-    char passphrase[80];
-    int  channel = 0;
-    bool hidden  = false;
+    const char *ssid;
+    const char *bssid;
+    const char *passphrase;
+    int  channel;
+    bool hidden;
     int  rc;
 
     if (d->rogue.active) {
-        send_error(d, id, "ALREADY_RUNNING", "A rogue AP is already running");
+        ctrl_reply_error(d, id, "ALREADY_RUNNING",
+                         "A rogue AP is already running");
         return;
     }
 
-    if (json_get_str(params, "ssid", ssid, sizeof(ssid)) < 0) {
-        send_error(d, id, "INVALID_PARAMS", "Missing ssid parameter");
+    if (!p || !p->has_ssid || p->ssid[0] == '\0') {
+        ctrl_reply_error(d, id, "INVALID_PARAMS", "Missing ssid parameter");
         return;
     }
-    if (json_get_str(params, "bssid", bssid, sizeof(bssid)) < 0) {
-        send_error(d, id, "INVALID_PARAMS", "Missing bssid parameter");
+    if (!p->has_bssid || p->bssid[0] == '\0') {
+        ctrl_reply_error(d, id, "INVALID_PARAMS", "Missing bssid parameter");
         return;
     }
-    if (json_get_int(params, "channel", &channel) < 0) {
-        send_error(d, id, "INVALID_PARAMS", "Missing channel parameter");
+    if (!p->has_channel) {
+        ctrl_reply_error(d, id, "INVALID_PARAMS", "Missing channel parameter");
         return;
     }
 
+    ssid = p->ssid;
+    bssid = p->bssid;
+    channel = (int)p->channel;
     /* An absent or empty passphrase means an open twin. */
-    passphrase[0] = '\0';
-    (void)json_get_str(params, "passphrase", passphrase, sizeof(passphrase));
-    (void)json_get_bool(params, "hidden", &hidden);
+    passphrase = p->has_passphrase ? p->passphrase : "";
+    hidden = p->has_hidden ? p->hidden : false;
 
     rc = rogue_start(d, ssid, bssid, channel, passphrase, hidden);
     if (rc != 0) {
-        send_error(d, id, (rc == -1) ? "INVALID_PARAMS" : "INTERFACE_ERROR",
-                   rogue_error());
+        ctrl_reply_error(d, id, (rc == -1) ? "INVALID_PARAMS" : "INTERFACE_ERROR",
+                         rogue_error());
         return;
     }
 
-    send_ok(d, id, rogue_report(d));
+    {
+        pwn4c_v1_RogueApData msg = pwn4c_v1_RogueApData_init_zero;
+        rogue_fill(d, &msg);
+        ctrl_reply_rogue_ap(d, id, &msg);
+    }
 }
 
 void cmd_stop_rogue_ap(daemon_t *d, const char *id)
 {
+    pwn4c_v1_RogueApData msg = pwn4c_v1_RogueApData_init_zero;
+
     /* Idempotent: a client may clean up after a crash or a lost connection. */
     (void)rogue_stop(d);
-    send_ok(d, id, rogue_report(d));
+    rogue_fill(d, &msg);
+    ctrl_reply_rogue_ap(d, id, &msg);
 }
 
 void cmd_get_rogue_ap(daemon_t *d, const char *id)
 {
-    send_ok(d, id, rogue_report(d));
+    pwn4c_v1_RogueApData msg = pwn4c_v1_RogueApData_init_zero;
+
+    rogue_fill(d, &msg);
+    ctrl_reply_rogue_ap(d, id, &msg);
 }
 
 /* ── Wi-Fi management (WIFI_SCAN / WIFI_CONNECT / WIFI_STATUS / DISCONNECT)  */
-

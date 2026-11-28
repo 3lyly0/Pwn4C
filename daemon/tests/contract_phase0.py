@@ -6,6 +6,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(ROOT)
 BIN = os.path.join(ROOT, "pwn4cd")
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wire_v2
+
 def say(status, name, detail=""):
     line = "%s %s" % (status, name)
     if detail:
@@ -59,17 +62,10 @@ class Daemon:
         self.pending = b""
 
     def send(self, obj):
-        self.ctrl.sendall((json.dumps(obj) + "\n").encode())
+        self.ctrl.sendall(wire_v2.encode_request(obj))
         while True:
-            while b"\n" not in self.pending:
-                chunk = self.ctrl.recv(65536)
-                if not chunk:
-                    raise ConnectionError("closed")
-                self.pending += chunk
-            line, _, self.pending = self.pending.partition(b"\n")
-            if not line.strip():
-                continue
-            msg = json.loads(line.decode())
+            blob, self.pending = wire_v2.read_frame(self.ctrl, self.pending)
+            msg = wire_v2.decode_frame(blob)
             if msg.get("event"):
                 continue
             return msg
@@ -204,6 +200,25 @@ def hot_path_purity():
         return False
     return say("PASS", "hot-path-purity")
 
+def control_wire_v2():
+    root = ROOT
+    needles = ["json_get_", "send_ok(", "send_error(", "encode_json"]
+    bad = []
+    for dirpath, _, names in os.walk(os.path.join(root, "control")):
+        for name in names:
+            if not name.endswith(".c") and not name.endswith(".h"):
+                continue
+            text = open(os.path.join(dirpath, name), encoding="utf-8").read()
+            for n in needles:
+                if n in text:
+                    bad.append("%s contains %s" % (name, n))
+    text = open(os.path.join(root, "pwn4cd.h"), encoding="utf-8").read()
+    if "#define PROTO_VERSION       2" not in text:
+        bad.append("PROTO_VERSION")
+    if bad:
+        return say("FAIL", "control-wire-v2", "; ".join(bad))
+    return say("PASS", "control-wire-v2")
+
 def main():
     ok = True
     ok = hop_owner() and ok
@@ -212,6 +227,7 @@ def main():
     ok = deadman_persist(30, "deadman-persist-ttl", True) and ok
     ok = deadman_persist(0, "deadman-persist-no-ttl", False) and ok
     ok = hot_path_purity() and ok
+    ok = control_wire_v2() and ok
     return 0 if ok else 1
 
 if __name__ == "__main__":

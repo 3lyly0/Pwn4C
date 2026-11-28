@@ -1,33 +1,47 @@
 package cmd
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"net"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/3lyly0/Pwn4C/internal/drone"
+	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
+	"github.com/3lyly0/Pwn4C/internal/protocol/wire"
 )
 
-// jsonID extracts the value of the "id" field from one NDJSON request line.
-func jsonID(line string) string {
-	i := strings.Index(line, `"id":"`)
-	if i < 0 {
-		return ""
+func readRequest(t *testing.T, c net.Conn) *protocolv1.Request {
+	t.Helper()
+	frame, err := wire.ReadFrame(c)
+	if err != nil {
+		t.Errorf("read request: %v", err)
+		return nil
 	}
-	rest := line[i+6:]
-	j := strings.IndexByte(rest, '"')
-	if j < 0 {
-		return ""
+	req := frame.GetRequest()
+	if req == nil {
+		t.Errorf("frame is not a request: %v", frame)
 	}
-	return rest[:j]
+	return req
 }
 
-func writeLine(c net.Conn, s string) {
-	_, _ = c.Write([]byte(s + "\n"))
+func writeResponse(t *testing.T, c net.Conn, resp *protocolv1.Response) {
+	t.Helper()
+	if err := wire.WriteFrame(c, &protocolv1.Frame{
+		Body: &protocolv1.Frame_Response{Response: resp},
+	}); err != nil {
+		t.Errorf("write response: %v", err)
+	}
+}
+
+func writeEvent(t *testing.T, c net.Conn, ev *protocolv1.Event) {
+	t.Helper()
+	if err := wire.WriteFrame(c, &protocolv1.Frame{
+		Body: &protocolv1.Frame_Event{Event: ev},
+	}); err != nil {
+		t.Errorf("write event: %v", err)
+	}
 }
 
 // TestAbortStationAttemptReconnectsAfterWaitTimeout reproduces the
@@ -51,11 +65,24 @@ func TestAbortStationAttemptReconnectsAfterWaitTimeout(t *testing.T) {
 		if err != nil {
 			return
 		}
-		r1 := bufio.NewReader(c1)
-		line, _ := r1.ReadString('\n')
-		id := jsonID(line)
-		writeLine(c1, `{"id":"`+id+`","status":"ok","data":{"accepted":true,"op":"wifi_connect","op_id":7,"connecting":true,"ssid":"lab","share":true}}`)
-		writeLine(c1, `{"id":null,"event":"WIFI_CONNECT_PROGRESS","data":{"op_id":7,"state":"applying","progress_pct":25,"ssid":"lab","share":true,"terminal":false,"ok":false,"error_code":"","message":""}}`)
+		req := readRequest(t, c1)
+		if req == nil {
+			_ = c1.Close()
+			return
+		}
+		writeResponse(t, c1, &protocolv1.Response{
+			Id: req.GetId(), Status: protocolv1.Status_STATUS_OK,
+			Data: &protocolv1.Response_WifiConnect{WifiConnect: &protocolv1.WifiConnectData{
+				Accepted: true, Op: "wifi_connect", OpId: 7,
+				Connecting: true, Ssid: "lab", Share: true,
+			}},
+		})
+		writeEvent(t, c1, &protocolv1.Event{
+			Event: "WIFI_CONNECT_PROGRESS",
+			Data: &protocolv1.Event_WifiConnectProgress{WifiConnectProgress: &protocolv1.WifiConnectProgress{
+				OpId: 7, State: "applying", ProgressPct: 25, Ssid: "lab", Share: true,
+			}},
+		})
 		_, _ = c1.Read(make([]byte, 1))
 		_ = c1.Close()
 
@@ -66,14 +93,29 @@ func TestAbortStationAttemptReconnectsAfterWaitTimeout(t *testing.T) {
 			return
 		}
 		defer c2.Close()
-		r2 := bufio.NewReader(c2)
-		line, _ = r2.ReadString('\n')
-		disconnectID <- jsonID(line)
-		writeLine(c2, `{"id":"`+jsonID(line)+`","status":"ok","data":{"connected":false}}`)
+		req = readRequest(t, c2)
+		if req == nil {
+			return
+		}
+		disconnectID <- req.GetId()
+		writeResponse(t, c2, &protocolv1.Response{
+			Id: req.GetId(), Status: protocolv1.Status_STATUS_OK,
+			Data: &protocolv1.Response_WifiDisconnect{WifiDisconnect: &protocolv1.WifiDisconnectData{
+				Connected: false,
+			}},
+		})
 
-		line, _ = r2.ReadString('\n')
-		writeLine(c2, `{"id":"`+jsonID(line)+`","status":"ok","data":{"state":"idle"}}`)
-		_, _ = r2.ReadString('\n')
+		req = readRequest(t, c2)
+		if req == nil {
+			return
+		}
+		writeResponse(t, c2, &protocolv1.Response{
+			Id: req.GetId(), Status: protocolv1.Status_STATUS_OK,
+			Data: &protocolv1.Response_StatusData{StatusData: &protocolv1.StatusData{
+				State: "idle",
+			}},
+		})
+		_, _ = c2.Read(make([]byte, 1))
 	}()
 
 	client, err := drone.ConnectControl(context.Background(), addr)

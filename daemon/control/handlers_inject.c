@@ -210,42 +210,38 @@ static void inject_rewrite_rate(uint8_t *frame, size_t len, int rate_mbps)
     }
 }
 
-void cmd_send_injection(daemon_t *d, const char *id, const char *params)
+void cmd_send_injection(daemon_t *d, const char *id,
+                        const pwn4c_v1_SendInjectionParams *p)
 {
-    static char      frame_hex[TX_SLOT_BYTES * 2 + 2];
     static uint8_t   frame_bin[TX_SLOT_BYTES];
-    int              count       = 1;
-    int              interval_ms = 0;
-    int              rate_mbps   = 0;
+    int              count       = (p && p->has_count) ? (int)p->count : 1;
+    int              interval_ms = (p && p->has_interval_ms) ? (int)p->interval_ms : 0;
+    int              rate_mbps   = (p && p->has_rate_mbps) ? (int)p->rate_mbps : 0;
     size_t           frame_len   = 0;
     int              sent        = 0;
     int              queued      = 0;
     int              dropped     = 0;
     int              requested;
     int              i;
-    char             data[256];
 
     if (d->state != STATE_MONITORING && d->state != STATE_INJECTING) {
-        send_error(d, id, "NOT_MONITORING",
-                   "Monitor mode must be active for injection");
+        ctrl_reply_error(d, id, "NOT_MONITORING",
+                         "Monitor mode must be active for injection");
         return;
     }
 
-    if (json_get_str(params, "frame_hex", frame_hex, sizeof(frame_hex)) < 0) {
-        send_error(d, id, "INVALID_PARAMS", "Missing frame_hex parameter");
+    if (!p || !p->has_frame_hex || p->frame_hex[0] == '\0') {
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "Missing frame_hex parameter");
         return;
     }
 
-    if (hex_decode(frame_hex, frame_bin, sizeof(frame_bin), &frame_len) < 0
+    if (hex_decode(p->frame_hex, frame_bin, sizeof(frame_bin), &frame_len) < 0
         || frame_len < 8) {
-        send_error(d, id, "INVALID_FRAME",
-                   "frame_hex is malformed or too short");
+        ctrl_reply_error(d, id, "INVALID_FRAME",
+                         "frame_hex is malformed or too short");
         return;
     }
-
-    (void)json_get_int(params, "count", &count);
-    (void)json_get_int(params, "interval_ms", &interval_ms);
-    (void)json_get_int(params, "rate_mbps", &rate_mbps);
 
     if (count < 1)  { count = 1; }
     if (count > 10000) { count = 10000; }   /* sanity bound, not a queue cap */
@@ -260,8 +256,8 @@ void cmd_send_injection(daemon_t *d, const char *id, const char *params)
 
     /* Open TX socket lazily */
     if (!d->mock_mode && tx_open(d) < 0) {
-        send_error(d, id, "INTERFACE_ERROR",
-                   "Failed to open injection socket");
+        ctrl_reply_error(d, id, "INTERFACE_ERROR",
+                         "Failed to open injection socket");
         return;
     }
 
@@ -331,18 +327,21 @@ void cmd_send_injection(daemon_t *d, const char *id, const char *params)
     }
 
     if (queued == 0 && dropped > 0) {
-        send_error(d, id, "TX_QUEUE_FULL",
-                   "TX queue saturated");
+        ctrl_reply_error(d, id, "TX_QUEUE_FULL",
+                         "TX queue saturated");
         return;
     }
 
-    (void)snprintf(data, sizeof(data),
-        "{\"frames_requested\":%d,\"frames_queued\":%d,"
-        "\"frames_sent\":%d,\"frames_failed\":%d,"
-        "\"frames_pending\":%d,\"tx_queue_depth\":%d,"
-        "\"tx_queue_max\":%u}",
-        requested, queued, sent, dropped, queued - sent, (int)d->tx_q.count,
-        TX_QUEUE_MAX);
-    send_ok(d, id, data);
+    {
+        pwn4c_v1_InjectionData msg = pwn4c_v1_InjectionData_init_zero;
+        msg.frames_requested = requested;
+        msg.frames_queued = queued;
+        msg.frames_sent = sent;
+        msg.frames_failed = dropped;
+        msg.frames_pending = queued - sent;
+        msg.tx_queue_depth = (int32_t)d->tx_q.count;
+        msg.tx_queue_max = TX_QUEUE_MAX;
+        ctrl_reply_injection(d, id, &msg);
+    }
 }
 

@@ -23,58 +23,60 @@
 
 void cmd_restore_normal(daemon_t *d, const char *id)
 {
-    char data[64];
+    pwn4c_v1_RestoreNormalData msg = pwn4c_v1_RestoreNormalData_init_zero;
 
     ctrl_teardown_monitor(d);
 
     if (radio_restore_normal(d) < 0) {
-        send_error(d, id, "INTERFACE_ERROR",
-                   "Failed to restore normal radio mode");
+        ctrl_reply_error(d, id, "INTERFACE_ERROR",
+                         "Failed to restore normal radio mode");
         return;
     }
 
     d->state = STATE_CONNECTED;
 
-    (void)snprintf(data, sizeof(data),
-        "{\"mode\":\"normal\",\"monitor_active\":false}");
-    send_ok(d, id, data);
+    ctrl_copy_str(msg.mode, sizeof(msg.mode), "normal");
+    msg.monitor_active = false;
+    ctrl_reply_restore_normal(d, id, &msg);
 }
 
-void cmd_set_channel(daemon_t *d, const char *id, const char *params)
+void cmd_set_channel(daemon_t *d, const char *id,
+                     const pwn4c_v1_SetChannelParams *p)
 {
-    int   channel = 0;
-    char  data[64];
+    int     channel;
     int64_t t_before, t_after;
-    int   elapsed_ms;
+    int     elapsed_ms;
 
     if (d->state != STATE_MONITORING && d->state != STATE_INJECTING) {
-        send_error(d, id, "NOT_MONITORING",
-                   "Monitor mode is not active");
+        ctrl_reply_error(d, id, "NOT_MONITORING",
+                         "Monitor mode is not active");
         return;
     }
 
-    if (json_get_int(params, "channel", &channel) < 0) {
-        send_error(d, id, "INVALID_PARAMS", "Missing channel parameter");
+    if (!p || !p->has_channel) {
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "Missing channel parameter");
         return;
     }
+    channel = (int)p->channel;
     if (channel < CHAN_MIN || channel > CHAN_MAX) {
-        send_error(d, id, "INVALID_CHANNEL",
-                   "Channel outside allowed range (1-13)");
+        ctrl_reply_error(d, id, "INVALID_CHANNEL",
+                         "Channel outside allowed range (1-13)");
         return;
     }
 
     /* hostapd pinned the twin to its channel; moving the shared phy would
      * silently take the AP off the air. */
     if (d->rogue.active && d->rogue.channel != channel) {
-        send_error(d, id, "ROGUE_AP_ACTIVE",
-                   "A rogue AP is pinned to this channel; stop it first");
+        ctrl_reply_error(d, id, "ROGUE_AP_ACTIVE",
+                         "A rogue AP is pinned to this channel; stop it first");
         return;
     }
 
     t_before = util_monotonic_us();
 
     if (radio_set_channel(d, channel) < 0) {
-        send_error(d, id, "INTERFACE_ERROR", "Channel switch failed");
+        ctrl_reply_error(d, id, "INTERFACE_ERROR", "Channel switch failed");
         return;
     }
 
@@ -82,48 +84,51 @@ void cmd_set_channel(daemon_t *d, const char *id, const char *params)
     elapsed_ms = (int)((t_after - t_before) / 1000LL);
     if (elapsed_ms < 0) { elapsed_ms = 0; }
 
-    (void)snprintf(data, sizeof(data),
-        "{\"channel\":%d,\"switch_time_ms\":%d}", channel, elapsed_ms);
-    send_ok(d, id, data);
+    {
+        pwn4c_v1_SetChannelData msg = pwn4c_v1_SetChannelData_init_zero;
+        msg.channel = channel;
+        msg.switch_time_ms = elapsed_ms;
+        ctrl_reply_set_channel(d, id, &msg);
+    }
 }
 
-void cmd_hop_start(daemon_t *d, const char *id, const char *params)
+void cmd_hop_start(daemon_t *d, const char *id,
+                   const pwn4c_v1_HopStartParams *p)
 {
     int channels[CHAN_MAX];
-    size_t chan_cnt = 0;
-    int dwell_ms = 250;
-    char data[128];
+    size_t chan_cnt = p ? (size_t)p->channels_count : 0;
+    int dwell_ms = (p && p->has_dwell_ms) ? (int)p->dwell_ms : 250;
     size_t i;
 
     if (d->state != STATE_MONITORING && d->state != STATE_INJECTING) {
-        send_error(d, id, "NOT_MONITORING",
-                   "Monitor mode must be active before starting channel hopper");
+        ctrl_reply_error(d, id, "NOT_MONITORING",
+                         "Monitor mode must be active before starting channel hopper");
         return;
     }
 
     /* Hopping would drag the shared phy away from the twin's channel. */
     if (d->rogue.active) {
-        send_error(d, id, "ROGUE_AP_ACTIVE",
-                   "A rogue AP is running; stop it before hopping");
+        ctrl_reply_error(d, id, "ROGUE_AP_ACTIVE",
+                         "A rogue AP is running; stop it before hopping");
         return;
     }
 
-    (void)json_get_int(params, "dwell_ms", &dwell_ms);
     if (dwell_ms < 50) { dwell_ms = 50; }
     if (dwell_ms > 60000) { dwell_ms = 60000; }
 
-    if (json_get_int_array(params, "channels", channels, CHAN_MAX, &chan_cnt) < 0
-        || chan_cnt == 0) {
+    if (chan_cnt == 0) {
         /* Default: all 13 channels */
         chan_cnt = 13;
         for (i = 0; i < 13; i++) {
             channels[i] = (int)(i + 1);
         }
     } else {
+        if (chan_cnt > (size_t)CHAN_MAX) { chan_cnt = CHAN_MAX; }
         for (i = 0; i < chan_cnt; i++) {
+            channels[i] = (int)p->channels[i];
             if (channels[i] < CHAN_MIN || channels[i] > CHAN_MAX) {
-                send_error(d, id, "INVALID_CHANNEL",
-                           "Channel outside allowed range (1-13)");
+                ctrl_reply_error(d, id, "INVALID_CHANNEL",
+                                 "Channel outside allowed range (1-13)");
                 return;
             }
         }
@@ -141,77 +146,87 @@ void cmd_hop_start(daemon_t *d, const char *id, const char *params)
     (void)radio_set_channel(d, d->hop_channels[0]);
     d->next_hop_ms = util_monotonic_ms() + (int64_t)d->hop_interval_ms;
 
-    (void)snprintf(data, sizeof(data),
-        "{\"hop_active\":true,\"dwell_ms\":%d,\"channel_count\":%d,\"current_channel\":%d}",
-        d->hop_interval_ms, d->hop_channel_count, d->channel);
-    send_ok(d, id, data);
+    {
+        pwn4c_v1_HopStartData msg = pwn4c_v1_HopStartData_init_zero;
+        msg.hop_active = true;
+        msg.dwell_ms = d->hop_interval_ms;
+        msg.channel_count = d->hop_channel_count;
+        msg.current_channel = d->channel;
+        ctrl_reply_hop_start(d, id, &msg);
+    }
 }
 
 void cmd_hop_stop(daemon_t *d, const char *id)
 {
-    char data[64];
+    pwn4c_v1_HopStopData msg = pwn4c_v1_HopStopData_init_zero;
+
     d->hop_enabled = false;
-    (void)snprintf(data, sizeof(data), "{\"hop_active\":false,\"channel\":%d}", d->channel);
-    send_ok(d, id, data);
+    msg.hop_active = false;
+    msg.channel = d->channel;
+    ctrl_reply_hop_stop(d, id, &msg);
 }
 
-void cmd_set_tx_power(daemon_t *d, const char *id, const char *params)
+void cmd_set_tx_power(daemon_t *d, const char *id,
+                      const pwn4c_v1_SetTxPowerParams *p)
 {
-    int  dbm = 0;
+    int  dbm;
     int  actual = 0;
-    char data[160];
 
-    if (json_get_int(params, "power_dbm", &dbm) < 0) {
-        send_error(d, id, "INVALID_PARAMS", "Missing power_dbm parameter");
+    if (!p || !p->has_power_dbm) {
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "Missing power_dbm parameter");
         return;
     }
+    dbm = (int)p->power_dbm;
     if (dbm < 1 || dbm > DAEMON_MAX_TXPWR) {
-        send_error(d, id, "INVALID_POWER",
-                   "TX power outside 1-20 dBm range");
+        ctrl_reply_error(d, id, "INVALID_POWER",
+                         "TX power outside 1-20 dBm range");
         return;
     }
 
     if (radio_set_txpower(d, dbm, &actual) < 0) {
-        send_error(d, id, "INTERFACE_ERROR", "txpower set failed");
+        ctrl_reply_error(d, id, "INTERFACE_ERROR", "txpower set failed");
         return;
     }
 
-    (void)snprintf(data, sizeof(data),
-        "{\"power_dbm\":%d,\"requested_dbm\":%d,\"clamped\":%s,"
-        "\"persisted\":true}",
-        actual, dbm, actual != dbm ? "true" : "false");
-    send_ok(d, id, data);
+    {
+        pwn4c_v1_TxPowerData msg = pwn4c_v1_TxPowerData_init_zero;
+        msg.power_dbm = actual;
+        msg.requested_dbm = dbm;
+        msg.clamped = (actual != dbm);
+        msg.persisted = true;
+        ctrl_reply_tx_power(d, id, &msg);
+    }
 }
 
-void cmd_set_mac(daemon_t *d, const char *id, const char *params)
+void cmd_set_mac(daemon_t *d, const char *id, const pwn4c_v1_SetMacParams *p)
 {
-    char    macstr[18];
     uint8_t mac[6];
     uint8_t applied[6];
-    char    data[160];
     char    requested_mac[18];
     char    result_mac[18];
     int     r;
 
     if (d->state == STATE_MONITORING || d->state == STATE_INJECTING
         || d->radio_mode == RADIO_MONITOR) {
-        send_error(d, id, "MONITORING_ACTIVE",
-                   "MAC cannot be changed while monitor mode is active");
+        ctrl_reply_error(d, id, "MONITORING_ACTIVE",
+                         "MAC cannot be changed while monitor mode is active");
         return;
     }
 
-    if (json_field_exists(params, "mac")
-        && json_get_str(params, "mac", macstr, sizeof(macstr)) == 0) {
+    if (p && p->has_mac && p->mac[0] != '\0') {
         /* Specific MAC requested */
-        if (util_parse_mac(macstr, mac) < 0) {
-            send_error(d, id, "INVALID_MAC", "Malformed MAC address string");
+        if (util_parse_mac(p->mac, mac) < 0) {
+            ctrl_reply_error(d, id, "INVALID_MAC",
+                             "Malformed MAC address string");
             return;
         }
     } else {
         /* Random MAC (locally-administered bit set) */
         int urfd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
         if (urfd < 0) {
-            send_error(d, id, "INTERNAL_ERROR", "Cannot open /dev/urandom");
+            ctrl_reply_error(d, id, "INTERNAL_ERROR",
+                             "Cannot open /dev/urandom");
             return;
         }
         {
@@ -221,8 +236,8 @@ void cmd_set_mac(daemon_t *d, const char *id, const char *params)
             } while (nr < 0 && errno == EINTR);
             close(urfd);
             if (nr < 6) {
-                send_error(d, id, "INTERNAL_ERROR",
-                           "Failed to read random bytes");
+                ctrl_reply_error(d, id, "INTERNAL_ERROR",
+                                 "Failed to read random bytes");
                 return;
             }
         }
@@ -234,7 +249,8 @@ void cmd_set_mac(daemon_t *d, const char *id, const char *params)
 
     r = radio_set_mac(d, mac);
     if (r < 0) {
-        send_error(d, id, "INTERFACE_ERROR", "Failed to set MAC address");
+        ctrl_reply_error(d, id, "INTERFACE_ERROR",
+                         "Failed to set MAC address");
         return;
     }
 
@@ -243,10 +259,13 @@ void cmd_set_mac(daemon_t *d, const char *id, const char *params)
         memcpy(applied, mac, 6);
     }
     util_mac_to_str(applied, result_mac, sizeof(result_mac));
-    (void)snprintf(data, sizeof(data),
-        "{\"mac\":\"%s\",\"requested_mac\":\"%s\",\"applied\":%s,"
-        "\"persisted\":true}",
-        result_mac, requested_mac,
-        memcmp(applied, mac, 6) == 0 ? "true" : "false");
-    send_ok(d, id, data);
+    {
+        pwn4c_v1_MacData msg = pwn4c_v1_MacData_init_zero;
+        ctrl_copy_str(msg.mac, sizeof(msg.mac), result_mac);
+        ctrl_copy_str(msg.requested_mac, sizeof(msg.requested_mac),
+                      requested_mac);
+        msg.applied = (memcmp(applied, mac, 6) == 0);
+        msg.persisted = true;
+        ctrl_reply_mac(d, id, &msg);
+    }
 }

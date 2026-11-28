@@ -227,33 +227,63 @@ int mock_upgrade_step(daemon_t *d, int *mock_step, int64_t *last_ms,
 }
 
 /*
- * mock_scan_json — Canned WIFI_SCAN result used by the e2e tests and by the
+ * mock_scan_fill — Canned WIFI_SCAN result used by the e2e tests and by the
  * host CLI smoke tests. Includes one hidden network with a known advertised
  * SSID length so the host-side rendering path is exercised too.
  */
-void mock_scan_json(char *out, size_t n)
+void mock_scan_fill(pwn4c_v1_WifiScanData *out)
 {
-    (void)snprintf(out, n,
-        "{\"count\":4,\"dwell_ms\":4000,\"networks\":["
-        "{\"ssid\":\"mock-drone\",\"bssid\":\"02:00:00:de:ad:01\","
-            "\"channel\":6,\"signal_dbm\":-42,\"hidden\":false},"
-        "{\"ssid\":\"mock-lab-5\",\"bssid\":\"02:00:00:de:ad:02\","
-            "\"channel\":11,\"signal_dbm\":-58,\"hidden\":false},"
-        "{\"ssid\":\"\",\"bssid\":\"02:00:00:de:ad:03\","
-            "\"channel\":1,\"signal_dbm\":-64,\"hidden\":true,\"ssid_len\":8},"
-        "{\"ssid\":\"mock-open\",\"bssid\":\"02:00:00:de:ad:04\","
-            "\"channel\":3,\"signal_dbm\":-71,\"hidden\":false}"
-        "]}");
+    pwn4c_v1_WirelessNetwork *n;
+
+    if (!out) { return; }
+    *out = (pwn4c_v1_WifiScanData)pwn4c_v1_WifiScanData_init_zero;
+    out->count = 4;
+    out->dwell_ms = 4000;
+    out->networks_count = 4;
+
+    n = &out->networks[0];
+    (void)snprintf(n->ssid, sizeof(n->ssid), "mock-drone");
+    (void)snprintf(n->bssid, sizeof(n->bssid), "02:00:00:de:ad:01");
+    n->channel = 6;
+    n->signal_dbm = -42;
+    n->hidden = false;
+
+    n = &out->networks[1];
+    (void)snprintf(n->ssid, sizeof(n->ssid), "mock-lab-5");
+    (void)snprintf(n->bssid, sizeof(n->bssid), "02:00:00:de:ad:02");
+    n->channel = 11;
+    n->signal_dbm = -58;
+    n->hidden = false;
+
+    n = &out->networks[2];
+    n->ssid[0] = '\0';
+    (void)snprintf(n->bssid, sizeof(n->bssid), "02:00:00:de:ad:03");
+    n->channel = 1;
+    n->signal_dbm = -64;
+    n->hidden = true;
+    n->ssid_len = 8;
+
+    n = &out->networks[3];
+    (void)snprintf(n->ssid, sizeof(n->ssid), "mock-open");
+    (void)snprintf(n->bssid, sizeof(n->bssid), "02:00:00:de:ad:04");
+    n->channel = 3;
+    n->signal_dbm = -71;
+    n->hidden = false;
 }
 
 /*
- * mock_sta_status_json — Canned WIFI_STATUS result: associated with an
+ * mock_sta_status_fill — Canned WIFI_STATUS result: associated with an
  * upstream AP holding a DHCP lease.
  */
-void mock_sta_status_json(char *out, size_t n)
+void mock_sta_status_fill(pwn4c_v1_WifiStatusData *out)
 {
-    (void)snprintf(out, n,
-        "{\"connected\":true,\"ssid\":\"mock-uplink\","
-        "\"bssid\":\"02:00:00:de:ad:09\",\"ip\":\"192.168.1.44\","
-        "\"channel\":11,\"mode\":\"sta\",\"sharing\":true}");
+    if (!out) { return; }
+    *out = (pwn4c_v1_WifiStatusData)pwn4c_v1_WifiStatusData_init_zero;
+    out->connected = true;
+    (void)snprintf(out->ssid, sizeof(out->ssid), "mock-uplink");
+    (void)snprintf(out->bssid, sizeof(out->bssid), "02:00:00:de:ad:09");
+    (void)snprintf(out->ip, sizeof(out->ip), "192.168.1.44");
+    out->channel = 11;
+    (void)snprintf(out->mode, sizeof(out->mode), "sta");
+    out->sharing = true;
 }

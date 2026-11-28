@@ -1,19 +1,14 @@
 /*
- * critical/flush.c — NDJSON for the critical-frame ring.
+ * critical/flush.c — typed event, pull, and ack for the critical-frame ring.
  *
  * One event per main-loop turn while a client is connected. Pull and ack
- * do not allocate. The page cap keeps the line inside JSON_BUF_LEN.
+ * do not allocate.
  */
 
 #include "pwn4cd.h"
 
 #include <stdio.h>
 #include <string.h>
-
-static char s_page[6144];
-static char s_ack[128];
-static char s_event[JSON_BUF_LEN];
-static char s_hex[CRIT_FRAME_MAX * 2u + 1u];
 
 static void crit_hex(const uint8_t *data, size_t len, char *out)
 {
@@ -27,17 +22,27 @@ static void crit_hex(const uint8_t *data, size_t len, char *out)
     out[len * 2u] = '\0';
 }
 
-const char *crit_frames_json(int limit)
+static void crit_copy_str(char *dst, size_t cap, const char *src)
 {
-    char     frames[4096];
-    char     obj[900];
-    size_t   used = 0;
-    int      n = 0;
-    int      i;
-    int      wr;
+    size_t i;
+    if (!src) { src = ""; }
+    for (i = 0; i + 1u < cap && src[i] != '\0'; i++) { dst[i] = src[i]; }
+    dst[i] = '\0';
+}
+
+void crit_fill_page(pwn4c_v1_CriticalFramesData *out, int limit)
+{
+    int i;
+
+    if (!out) { return; }
+    *out = (pwn4c_v1_CriticalFramesData)pwn4c_v1_CriticalFramesData_init_zero;
 
     if (limit < 1 || limit > (int)CRIT_PAGE_MAX) { limit = (int)CRIT_PAGE_MAX; }
-    frames[0] = '\0';
+
+    out->pending = crit_pending_count();
+    out->dropped = crit_dropped_count();
+    out->returned = 0;
+    out->frames_count = 0;
 
     for (i = 0; i < limit; i++) {
         uint8_t  body[CRIT_FRAME_MAX];
@@ -46,59 +51,33 @@ const char *crit_frames_json(int limit)
         bool     pmkid = false;
         int      channel = 0;
         int      rc;
-        size_t   obj_len;
+        pwn4c_v1_CriticalFrame *f;
 
         rc = crit_copy_nth(i, &seq, &pmkid, &channel, body, sizeof(body), &len);
-        if (rc == 0) { break; }
-        if (rc < 0) { break; }
-        crit_hex(body, len, s_hex);
-        wr = snprintf(obj, sizeof(obj),
-                      "%s{\"seq\":%u,\"kind\":\"%s\",\"channel\":%d,"
-                      "\"frame_len\":%u,\"frame_hex\":\"%s\"}",
-                      (n == 0) ? "" : ",",
-                      seq,
-                      pmkid ? "pmkid" : "eapol",
-                      channel,
-                      (unsigned)len,
-                      s_hex);
-        if (wr < 0 || (size_t)wr >= sizeof(obj)) { break; }
-        obj_len = (size_t)wr;
-        if (used + obj_len + 1u >= sizeof(frames)) { break; }
-        memcpy(frames + used, obj, obj_len + 1u);
-        used += obj_len;
-        n++;
-    }
+        if (rc <= 0) { break; }
 
-    wr = snprintf(s_page, sizeof(s_page),
-                  "{\"pending\":%u,\"dropped\":%u,\"returned\":%d,\"frames\":[%s]}",
-                  crit_pending_count(),
-                  crit_dropped_count(),
-                  n,
-                  frames);
-    if (wr < 0 || (size_t)wr >= sizeof(s_page)) {
-        /* 50 characters plus the terminating NUL. */
-        static const char empty_page[] =
-            "{\"pending\":0,\"dropped\":0,\"returned\":0,\"frames\":[]}";
-        memcpy(s_page, empty_page, sizeof(empty_page));
+        f = &out->frames[out->frames_count];
+        f->seq = seq;
+        crit_copy_str(f->kind, sizeof(f->kind), pmkid ? "pmkid" : "eapol");
+        f->channel = channel;
+        f->frame_len = (uint32_t)len;
+        crit_hex(body, len, f->frame_hex);
+
+        out->frames_count++;
+        out->returned++;
     }
-    return s_page;
 }
 
-const char *crit_ack_json(uint32_t through_seq)
+void crit_fill_ack(pwn4c_v1_AckCriticalFramesData *out, uint32_t through_seq)
 {
-    uint32_t pending = crit_ack(through_seq);
-    int      wr;
+    uint32_t pending;
 
-    wr = snprintf(s_ack, sizeof(s_ack),
-                  "{\"acked_through\":%u,\"pending\":%u,\"dropped\":%u}",
-                  through_seq, pending, crit_dropped_count());
-    if (wr < 0 || (size_t)wr >= sizeof(s_ack)) {
-        /* 43 characters plus the terminating NUL. */
-        static const char empty_ack[] =
-            "{\"acked_through\":0,\"pending\":0,\"dropped\":0}";
-        memcpy(s_ack, empty_ack, sizeof(empty_ack));
-    }
-    return s_ack;
+    if (!out) { return; }
+    pending = crit_ack(through_seq);
+    *out = (pwn4c_v1_AckCriticalFramesData)pwn4c_v1_AckCriticalFramesData_init_zero;
+    out->acked_through = through_seq;
+    out->pending = pending;
+    out->dropped = crit_dropped_count();
 }
 
 void crit_flush(daemon_t *d)
@@ -108,27 +87,21 @@ void crit_flush(daemon_t *d)
     uint16_t len = 0;
     bool     pmkid = false;
     int      channel = 0;
-    int      wr;
+    pwn4c_v1_CriticalFrameEvent ev;
 
     if (!d || d->ctrl_client_fd < 0) { return; }
     if (crit_copy_oldest_unpushed(&seq, &pmkid, &channel,
                                   body, sizeof(body), &len) != 1) {
         return;
     }
-    crit_hex(body, len, s_hex);
-    wr = snprintf(s_event, sizeof(s_event),
-                  "{\"id\":null,\"event\":\"CRITICAL_FRAME\",\"data\":{"
-                  "\"seq\":%u,\"kind\":\"%s\",\"channel\":%d,\"frame_len\":%u,"
-                  "\"frame_hex\":\"%s\",\"dropped\":%u}}\n",
-                  seq,
-                  pmkid ? "pmkid" : "eapol",
-                  channel,
-                  (unsigned)len,
-                  s_hex,
-                  crit_dropped_count());
-    if (wr < 0 || (size_t)wr >= sizeof(s_event)) {
-        crit_clear_pushed(seq);
-        return;
-    }
-    ctrl_send(d, s_event);
+
+    ev = (pwn4c_v1_CriticalFrameEvent)pwn4c_v1_CriticalFrameEvent_init_zero;
+    ev.seq = seq;
+    crit_copy_str(ev.kind, sizeof(ev.kind), pmkid ? "pmkid" : "eapol");
+    ev.channel = channel;
+    ev.frame_len = (uint32_t)len;
+    crit_hex(body, len, ev.frame_hex);
+    ev.dropped = crit_dropped_count();
+
+    ctrl_event_critical(d, &ev);
 }

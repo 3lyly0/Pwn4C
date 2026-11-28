@@ -22,8 +22,7 @@
 #include "control/internal.h"
 
 /* ── Partial-read accumulation buffer (per control client) ────────────────── */
-static char s_linebuf[JSON_BUF_LEN];
-static int  s_linelen;
+static wire_rx_t s_rx;
 /* ── Public API ───────────────────────────────────────────────────────────── */
 
 int ctrl_setup(daemon_t *d)
@@ -127,65 +126,81 @@ int ctrl_accept(daemon_t *d)
     util_log("ctrl", "client connected from %s (fd=%d, auth_req=%s)",
              peerstr, cfd, d->psk_required ? "yes" : "no");
 
-    s_linelen = 0;
+    wire_rx_reset(&s_rx);
     return 1;
 }
+
 int ctrl_recv(daemon_t *d)
 {
-    char   chunk[256];
+    static pwn4c_v1_Frame frame;
+    bool   length_ok = true;
+    size_t need;
     ssize_t n;
-    int     i;
+    int    rc;
 
     if (d->ctrl_client_fd < 0) { return -1; }
 
-    do {
-        n = recv(d->ctrl_client_fd, chunk, sizeof(chunk), MSG_DONTWAIT);
-    } while (n < 0 && errno == EINTR);
-
-    if (n < 0) {
-        if (errno == EAGAIN || errno == EWOULDBLOCK) { return 0; }
-        util_log("ctrl", "recv: %s", strerror(errno));
+    /* A frame already buffered (the tail of a previous recv) is handled
+     * before another read. */
+    rc = wire_feed(&s_rx, NULL, 0, &frame);
+    if (rc < 0) {
+        util_log("ctrl", "rejected frame");
         ctrl_close_client(d);
         return -1;
     }
-    if (n == 0) {
-        util_log("ctrl", "client disconnected");
-        ctrl_close_client(d);
-        return -1;
-    }
-
-    for (i = 0; i < (int)n; i++) {
-        char c = chunk[i];
-        if (c == '\n') {
-            if (s_linelen > 0) {
-                s_linebuf[s_linelen] = '\0';
-                ctrl_handle_line(d, s_linebuf);
-                s_linelen = 0;
-            }
-        } else {
-            if (s_linelen < (int)(JSON_BUF_LEN - 1)) {
-                s_linebuf[s_linelen++] = c;
-            }
+    if (rc == 0) {
+        need = wire_need(&s_rx, &length_ok);
+        if (!length_ok || need == 0) {
+            util_log("ctrl", "rejected frame");
+            ctrl_close_client(d);
+            return -1;
         }
+        do {
+            n = recv(d->ctrl_client_fd, s_rx.buf + s_rx.len, need, MSG_DONTWAIT);
+        } while (n < 0 && errno == EINTR);
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) { return 0; }
+            util_log("ctrl", "recv: %s", strerror(errno));
+            ctrl_close_client(d);
+            return -1;
+        }
+        if (n == 0) {
+            util_log("ctrl", "client disconnected");
+            ctrl_close_client(d);
+            return -1;
+        }
+        s_rx.len += (size_t)n;
+        rc = wire_feed(&s_rx, NULL, 0, &frame);
+        if (rc < 0) {
+            util_log("ctrl", "rejected frame");
+            ctrl_close_client(d);
+            return -1;
+        }
+        if (rc == 0) { return 1; }
     }
+
+    if (frame.which_body != pwn4c_v1_Frame_request_tag) {
+        util_log("ctrl", "client sent a non-request frame");
+        ctrl_close_client(d);
+        return -1;
+    }
+    ctrl_handle_frame(d, &frame);
     return 1;
 }
 
-void ctrl_send(daemon_t *d, const char *json_line)
+void ctrl_send(daemon_t *d, const uint8_t *bytes, size_t len)
 {
-    size_t  len;
     ssize_t sent;
     size_t  off = 0;
     int64_t deadline;
 
-    if (d->ctrl_client_fd < 0 || !json_line) { return; }
-    len = strlen(json_line);
+    if (d->ctrl_client_fd < 0 || !bytes || len == 0) { return; }
     /* A peer that stopped reading must not wedge the single-threaded loop. */
     deadline = util_monotonic_ms() + 2000;
 
     while (off < len) {
         do {
-            sent = send(d->ctrl_client_fd, json_line + off, len - off, 0);
+            sent = send(d->ctrl_client_fd, bytes + off, len - off, 0);
         } while (sent < 0 && errno == EINTR);
 
         if (sent < 0) {
@@ -234,5 +249,5 @@ void ctrl_close_client(daemon_t *d)
                            ? STATE_MONITORING : STATE_IDLE;
     d->client_authed = false;
     d->host_ip       = 0;
-    s_linelen        = 0;
+    wire_rx_reset(&s_rx);
 }
