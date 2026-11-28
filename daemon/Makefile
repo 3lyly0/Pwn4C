@@ -17,6 +17,7 @@
 
 # ── Source files ──────────────────────────────────────────────────────────── #
 SRCS := main.c util.c json_parse.c \
+        util/run_exec.c \
         radio/fallback_exec.c radio/ioctl_iface.c radio/nl80211.c radio/detect.c \
         capture.c stream.c \
         discovery.c \

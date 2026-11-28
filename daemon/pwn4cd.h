@@ -280,6 +280,8 @@ int     util_run_cmd(const char *cmd);
 int     util_run_cmd_timeout(const char *cmd, int timeout_secs);
 int     util_run_cmd_timeout_quiet(const char *cmd, int timeout_secs);
 int     util_run_cmd_capture(const char *cmd, char *out, size_t outsz, int timeout_secs);
+/* util/run_exec.c — fork+execve(argv), never /bin/sh -c */
+int     util_run_exec(char *const argv[], int timeout_secs);
 int     util_run_detached(const char *cmd);
 void    util_json_escape(const char *in, char *out, size_t outsz);
 int     util_uptime_seconds(void);
