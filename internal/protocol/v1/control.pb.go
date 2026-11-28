@@ -52,6 +52,8 @@ type Request struct {
 	//	*Request_WifiStatus
 	//	*Request_WifiDisconnect
 	//	*Request_Upgrade
+	//	*Request_GetCriticalFrames
+	//	*Request_AckCriticalFrames
 	Params        isRequest_Params `protobuf_oneof:"params"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -319,6 +321,24 @@ func (x *Request) GetUpgrade() *UpgradeParams {
 	return nil
 }
 
+func (x *Request) GetGetCriticalFrames() *GetCriticalFramesParams {
+	if x != nil {
+		if x, ok := x.Params.(*Request_GetCriticalFrames); ok {
+			return x.GetCriticalFrames
+		}
+	}
+	return nil
+}
+
+func (x *Request) GetAckCriticalFrames() *AckCriticalFramesParams {
+	if x != nil {
+		if x, ok := x.Params.(*Request_AckCriticalFrames); ok {
+			return x.AckCriticalFrames
+		}
+	}
+	return nil
+}
+
 type isRequest_Params interface {
 	isRequest_Params()
 }
@@ -423,6 +443,14 @@ type Request_Upgrade struct {
 	Upgrade *UpgradeParams `protobuf:"bytes,25,opt,name=upgrade,proto3,oneof"`
 }
 
+type Request_GetCriticalFrames struct {
+	GetCriticalFrames *GetCriticalFramesParams `protobuf:"bytes,26,opt,name=get_critical_frames,json=getCriticalFrames,proto3,oneof"`
+}
+
+type Request_AckCriticalFrames struct {
+	AckCriticalFrames *AckCriticalFramesParams `protobuf:"bytes,27,opt,name=ack_critical_frames,json=ackCriticalFrames,proto3,oneof"`
+}
+
 func (*Request_GetChallenge) isRequest_Params() {}
 
 func (*Request_Auth) isRequest_Params() {}
@@ -472,6 +500,10 @@ func (*Request_WifiStatus) isRequest_Params() {}
 func (*Request_WifiDisconnect) isRequest_Params() {}
 
 func (*Request_Upgrade) isRequest_Params() {}
+
+func (*Request_GetCriticalFrames) isRequest_Params() {}
+
+func (*Request_AckCriticalFrames) isRequest_Params() {}
 
 type Error struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1269,6 +1301,96 @@ func (x *GetHandshakesParams) GetReset_() bool {
 	return false
 }
 
+// limit omitted, 0, or > 4 is clamped to 4 by the daemon.
+type GetCriticalFramesParams struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         *int32                 `protobuf:"varint,1,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCriticalFramesParams) Reset() {
+	*x = GetCriticalFramesParams{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCriticalFramesParams) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCriticalFramesParams) ProtoMessage() {}
+
+func (x *GetCriticalFramesParams) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCriticalFramesParams.ProtoReflect.Descriptor instead.
+func (*GetCriticalFramesParams) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetCriticalFramesParams) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+// through_seq 0 is a no-op. A missing or negative value is INVALID_PARAMS.
+type AckCriticalFramesParams struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ThroughSeq    *uint32                `protobuf:"varint,1,opt,name=through_seq,json=throughSeq,proto3,oneof" json:"through_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AckCriticalFramesParams) Reset() {
+	*x = AckCriticalFramesParams{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AckCriticalFramesParams) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AckCriticalFramesParams) ProtoMessage() {}
+
+func (x *AckCriticalFramesParams) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AckCriticalFramesParams.ProtoReflect.Descriptor instead.
+func (*AckCriticalFramesParams) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *AckCriticalFramesParams) GetThroughSeq() uint32 {
+	if x != nil && x.ThroughSeq != nil {
+		return *x.ThroughSeq
+	}
+	return 0
+}
+
 type GetClientsParams struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Offset        *int32                 `protobuf:"varint,1,opt,name=offset,proto3,oneof" json:"offset,omitempty"`
@@ -1279,7 +1401,7 @@ type GetClientsParams struct {
 
 func (x *GetClientsParams) Reset() {
 	*x = GetClientsParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[18]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1291,7 +1413,7 @@ func (x *GetClientsParams) String() string {
 func (*GetClientsParams) ProtoMessage() {}
 
 func (x *GetClientsParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[18]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1304,7 +1426,7 @@ func (x *GetClientsParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClientsParams.ProtoReflect.Descriptor instead.
 func (*GetClientsParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{18}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetClientsParams) GetOffset() int32 {
@@ -1334,7 +1456,7 @@ type StartRogueApParams struct {
 
 func (x *StartRogueApParams) Reset() {
 	*x = StartRogueApParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[19]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1346,7 +1468,7 @@ func (x *StartRogueApParams) String() string {
 func (*StartRogueApParams) ProtoMessage() {}
 
 func (x *StartRogueApParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[19]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1359,7 +1481,7 @@ func (x *StartRogueApParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRogueApParams.ProtoReflect.Descriptor instead.
 func (*StartRogueApParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{19}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StartRogueApParams) GetBssid() string {
@@ -1405,7 +1527,7 @@ type StopRogueApParams struct {
 
 func (x *StopRogueApParams) Reset() {
 	*x = StopRogueApParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[20]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1417,7 +1539,7 @@ func (x *StopRogueApParams) String() string {
 func (*StopRogueApParams) ProtoMessage() {}
 
 func (x *StopRogueApParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[20]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1430,7 +1552,7 @@ func (x *StopRogueApParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopRogueApParams.ProtoReflect.Descriptor instead.
 func (*StopRogueApParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{20}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{22}
 }
 
 type GetRogueApParams struct {
@@ -1441,7 +1563,7 @@ type GetRogueApParams struct {
 
 func (x *GetRogueApParams) Reset() {
 	*x = GetRogueApParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[21]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1453,7 +1575,7 @@ func (x *GetRogueApParams) String() string {
 func (*GetRogueApParams) ProtoMessage() {}
 
 func (x *GetRogueApParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[21]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1466,7 +1588,7 @@ func (x *GetRogueApParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRogueApParams.ProtoReflect.Descriptor instead.
 func (*GetRogueApParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{21}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{23}
 }
 
 type WifiScanParams struct {
@@ -1478,7 +1600,7 @@ type WifiScanParams struct {
 
 func (x *WifiScanParams) Reset() {
 	*x = WifiScanParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[22]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1490,7 +1612,7 @@ func (x *WifiScanParams) String() string {
 func (*WifiScanParams) ProtoMessage() {}
 
 func (x *WifiScanParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[22]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1503,7 +1625,7 @@ func (x *WifiScanParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiScanParams.ProtoReflect.Descriptor instead.
 func (*WifiScanParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{22}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *WifiScanParams) GetDwellMs() int32 {
@@ -1527,7 +1649,7 @@ type WifiConnectParams struct {
 
 func (x *WifiConnectParams) Reset() {
 	*x = WifiConnectParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[23]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1661,7 @@ func (x *WifiConnectParams) String() string {
 func (*WifiConnectParams) ProtoMessage() {}
 
 func (x *WifiConnectParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[23]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1674,7 @@ func (x *WifiConnectParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiConnectParams.ProtoReflect.Descriptor instead.
 func (*WifiConnectParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{23}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *WifiConnectParams) GetBssid() string {
@@ -1605,7 +1727,7 @@ type WifiStatusParams struct {
 
 func (x *WifiStatusParams) Reset() {
 	*x = WifiStatusParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[24]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1617,7 +1739,7 @@ func (x *WifiStatusParams) String() string {
 func (*WifiStatusParams) ProtoMessage() {}
 
 func (x *WifiStatusParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[24]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1630,7 +1752,7 @@ func (x *WifiStatusParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiStatusParams.ProtoReflect.Descriptor instead.
 func (*WifiStatusParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{24}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{26}
 }
 
 type WifiDisconnectParams struct {
@@ -1641,7 +1763,7 @@ type WifiDisconnectParams struct {
 
 func (x *WifiDisconnectParams) Reset() {
 	*x = WifiDisconnectParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[25]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1653,7 +1775,7 @@ func (x *WifiDisconnectParams) String() string {
 func (*WifiDisconnectParams) ProtoMessage() {}
 
 func (x *WifiDisconnectParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[25]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1666,7 +1788,7 @@ func (x *WifiDisconnectParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiDisconnectParams.ProtoReflect.Descriptor instead.
 func (*WifiDisconnectParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{25}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{27}
 }
 
 type UpgradeParams struct {
@@ -1680,7 +1802,7 @@ type UpgradeParams struct {
 
 func (x *UpgradeParams) Reset() {
 	*x = UpgradeParams{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[26]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1692,7 +1814,7 @@ func (x *UpgradeParams) String() string {
 func (*UpgradeParams) ProtoMessage() {}
 
 func (x *UpgradeParams) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[26]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1705,7 +1827,7 @@ func (x *UpgradeParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeParams.ProtoReflect.Descriptor instead.
 func (*UpgradeParams) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{26}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UpgradeParams) GetSha256() string {
@@ -1739,7 +1861,7 @@ type ChallengeData struct {
 
 func (x *ChallengeData) Reset() {
 	*x = ChallengeData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[27]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1751,7 +1873,7 @@ func (x *ChallengeData) String() string {
 func (*ChallengeData) ProtoMessage() {}
 
 func (x *ChallengeData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[27]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1764,7 +1886,7 @@ func (x *ChallengeData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChallengeData.ProtoReflect.Descriptor instead.
 func (*ChallengeData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{27}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ChallengeData) GetAuthRequired() bool {
@@ -1790,7 +1912,7 @@ type AuthData struct {
 
 func (x *AuthData) Reset() {
 	*x = AuthData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[28]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1802,7 +1924,7 @@ func (x *AuthData) String() string {
 func (*AuthData) ProtoMessage() {}
 
 func (x *AuthData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[28]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1815,7 +1937,7 @@ func (x *AuthData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthData.ProtoReflect.Descriptor instead.
 func (*AuthData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{28}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *AuthData) GetAuthenticated() bool {
@@ -1861,7 +1983,7 @@ type StatusData struct {
 
 func (x *StatusData) Reset() {
 	*x = StatusData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[29]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1873,7 +1995,7 @@ func (x *StatusData) String() string {
 func (*StatusData) ProtoMessage() {}
 
 func (x *StatusData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[29]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1886,7 +2008,7 @@ func (x *StatusData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusData.ProtoReflect.Descriptor instead.
 func (*StatusData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{29}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *StatusData) GetApChannel() int32 {
@@ -2091,7 +2213,7 @@ type StartMonitorData struct {
 
 func (x *StartMonitorData) Reset() {
 	*x = StartMonitorData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[30]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2103,7 +2225,7 @@ func (x *StartMonitorData) String() string {
 func (*StartMonitorData) ProtoMessage() {}
 
 func (x *StartMonitorData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[30]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2116,7 +2238,7 @@ func (x *StartMonitorData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMonitorData.ProtoReflect.Descriptor instead.
 func (*StartMonitorData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{30}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *StartMonitorData) GetChannel() int32 {
@@ -2165,7 +2287,7 @@ type StopMonitorData struct {
 
 func (x *StopMonitorData) Reset() {
 	*x = StopMonitorData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[31]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2177,7 +2299,7 @@ func (x *StopMonitorData) String() string {
 func (*StopMonitorData) ProtoMessage() {}
 
 func (x *StopMonitorData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[31]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2190,7 +2312,7 @@ func (x *StopMonitorData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopMonitorData.ProtoReflect.Descriptor instead.
 func (*StopMonitorData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{31}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *StopMonitorData) GetFramesCaptured() uint64 {
@@ -2224,7 +2346,7 @@ type RestoreNormalData struct {
 
 func (x *RestoreNormalData) Reset() {
 	*x = RestoreNormalData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[32]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2236,7 +2358,7 @@ func (x *RestoreNormalData) String() string {
 func (*RestoreNormalData) ProtoMessage() {}
 
 func (x *RestoreNormalData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[32]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2249,7 +2371,7 @@ func (x *RestoreNormalData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreNormalData.ProtoReflect.Descriptor instead.
 func (*RestoreNormalData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{32}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RestoreNormalData) GetMode() string {
@@ -2276,7 +2398,7 @@ type SetChannelData struct {
 
 func (x *SetChannelData) Reset() {
 	*x = SetChannelData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[33]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2288,7 +2410,7 @@ func (x *SetChannelData) String() string {
 func (*SetChannelData) ProtoMessage() {}
 
 func (x *SetChannelData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[33]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2301,7 +2423,7 @@ func (x *SetChannelData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetChannelData.ProtoReflect.Descriptor instead.
 func (*SetChannelData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{33}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetChannelData) GetChannel() int32 {
@@ -2330,7 +2452,7 @@ type SetFilterData struct {
 
 func (x *SetFilterData) Reset() {
 	*x = SetFilterData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[34]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2342,7 +2464,7 @@ func (x *SetFilterData) String() string {
 func (*SetFilterData) ProtoMessage() {}
 
 func (x *SetFilterData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[34]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2355,7 +2477,7 @@ func (x *SetFilterData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFilterData.ProtoReflect.Descriptor instead.
 func (*SetFilterData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{34}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SetFilterData) GetBssidFiltered() bool {
@@ -2391,7 +2513,7 @@ type HopStartData struct {
 
 func (x *HopStartData) Reset() {
 	*x = HopStartData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[35]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2403,7 +2525,7 @@ func (x *HopStartData) String() string {
 func (*HopStartData) ProtoMessage() {}
 
 func (x *HopStartData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[35]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2416,7 +2538,7 @@ func (x *HopStartData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HopStartData.ProtoReflect.Descriptor instead.
 func (*HopStartData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{35}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *HopStartData) GetChannelCount() int32 {
@@ -2457,7 +2579,7 @@ type HopStopData struct {
 
 func (x *HopStopData) Reset() {
 	*x = HopStopData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[36]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2469,7 +2591,7 @@ func (x *HopStopData) String() string {
 func (*HopStopData) ProtoMessage() {}
 
 func (x *HopStopData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[36]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2482,7 +2604,7 @@ func (x *HopStopData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HopStopData.ProtoReflect.Descriptor instead.
 func (*HopStopData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{36}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *HopStopData) GetChannel() int32 {
@@ -2514,7 +2636,7 @@ type InjectionData struct {
 
 func (x *InjectionData) Reset() {
 	*x = InjectionData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[37]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2526,7 +2648,7 @@ func (x *InjectionData) String() string {
 func (*InjectionData) ProtoMessage() {}
 
 func (x *InjectionData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[37]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2539,7 +2661,7 @@ func (x *InjectionData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InjectionData.ProtoReflect.Descriptor instead.
 func (*InjectionData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{37}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *InjectionData) GetFramesFailed() int32 {
@@ -2603,7 +2725,7 @@ type TxPowerData struct {
 
 func (x *TxPowerData) Reset() {
 	*x = TxPowerData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[38]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2615,7 +2737,7 @@ func (x *TxPowerData) String() string {
 func (*TxPowerData) ProtoMessage() {}
 
 func (x *TxPowerData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[38]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2628,7 +2750,7 @@ func (x *TxPowerData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TxPowerData.ProtoReflect.Descriptor instead.
 func (*TxPowerData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{38}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *TxPowerData) GetClamped() bool {
@@ -2671,7 +2793,7 @@ type MacData struct {
 
 func (x *MacData) Reset() {
 	*x = MacData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[39]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2683,7 +2805,7 @@ func (x *MacData) String() string {
 func (*MacData) ProtoMessage() {}
 
 func (x *MacData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[39]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2696,7 +2818,7 @@ func (x *MacData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MacData.ProtoReflect.Descriptor instead.
 func (*MacData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{39}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *MacData) GetApplied() bool {
@@ -2736,7 +2858,7 @@ type RebootData struct {
 
 func (x *RebootData) Reset() {
 	*x = RebootData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[40]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2748,7 +2870,7 @@ func (x *RebootData) String() string {
 func (*RebootData) ProtoMessage() {}
 
 func (x *RebootData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[40]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2761,7 +2883,7 @@ func (x *RebootData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RebootData.ProtoReflect.Descriptor instead.
 func (*RebootData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{40}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RebootData) GetMessage() string {
@@ -2780,7 +2902,7 @@ type DiagnosticsMemory struct {
 
 func (x *DiagnosticsMemory) Reset() {
 	*x = DiagnosticsMemory{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[41]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2792,7 +2914,7 @@ func (x *DiagnosticsMemory) String() string {
 func (*DiagnosticsMemory) ProtoMessage() {}
 
 func (x *DiagnosticsMemory) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[41]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2805,7 +2927,7 @@ func (x *DiagnosticsMemory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiagnosticsMemory.ProtoReflect.Descriptor instead.
 func (*DiagnosticsMemory) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{41}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *DiagnosticsMemory) GetFreeBytes() int64 {
@@ -2826,7 +2948,7 @@ type DiagnosticsWireless struct {
 
 func (x *DiagnosticsWireless) Reset() {
 	*x = DiagnosticsWireless{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[42]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2838,7 +2960,7 @@ func (x *DiagnosticsWireless) String() string {
 func (*DiagnosticsWireless) ProtoMessage() {}
 
 func (x *DiagnosticsWireless) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[42]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2851,7 +2973,7 @@ func (x *DiagnosticsWireless) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiagnosticsWireless.ProtoReflect.Descriptor instead.
 func (*DiagnosticsWireless) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{42}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *DiagnosticsWireless) GetChannel() int32 {
@@ -2888,7 +3010,7 @@ type DiagnosticsData struct {
 
 func (x *DiagnosticsData) Reset() {
 	*x = DiagnosticsData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[43]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2900,7 +3022,7 @@ func (x *DiagnosticsData) String() string {
 func (*DiagnosticsData) ProtoMessage() {}
 
 func (x *DiagnosticsData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[43]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2913,7 +3035,7 @@ func (x *DiagnosticsData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiagnosticsData.ProtoReflect.Descriptor instead.
 func (*DiagnosticsData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{43}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DiagnosticsData) GetKernelVersion() string {
@@ -2971,7 +3093,7 @@ type Handshake struct {
 
 func (x *Handshake) Reset() {
 	*x = Handshake{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[44]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2983,7 +3105,7 @@ func (x *Handshake) String() string {
 func (*Handshake) ProtoMessage() {}
 
 func (x *Handshake) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[44]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2996,7 +3118,7 @@ func (x *Handshake) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Handshake.ProtoReflect.Descriptor instead.
 func (*Handshake) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{44}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *Handshake) GetAnonce() string {
@@ -3097,7 +3219,7 @@ type HandshakesData struct {
 
 func (x *HandshakesData) Reset() {
 	*x = HandshakesData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[45]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3109,7 +3231,7 @@ func (x *HandshakesData) String() string {
 func (*HandshakesData) ProtoMessage() {}
 
 func (x *HandshakesData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[45]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3122,7 +3244,7 @@ func (x *HandshakesData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandshakesData.ProtoReflect.Descriptor instead.
 func (*HandshakesData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{45}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *HandshakesData) GetCount() int32 {
@@ -3167,6 +3289,294 @@ func (x *HandshakesData) GetTruncated() bool {
 	return false
 }
 
+type CriticalFrame struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       int32                  `protobuf:"varint,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	FrameHex      string                 `protobuf:"bytes,2,opt,name=frame_hex,json=frameHex,proto3" json:"frame_hex,omitempty"`
+	FrameLen      uint32                 `protobuf:"varint,3,opt,name=frame_len,json=frameLen,proto3" json:"frame_len,omitempty"`
+	Kind          string                 `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	Seq           uint32                 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CriticalFrame) Reset() {
+	*x = CriticalFrame{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CriticalFrame) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CriticalFrame) ProtoMessage() {}
+
+func (x *CriticalFrame) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CriticalFrame.ProtoReflect.Descriptor instead.
+func (*CriticalFrame) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *CriticalFrame) GetChannel() int32 {
+	if x != nil {
+		return x.Channel
+	}
+	return 0
+}
+
+func (x *CriticalFrame) GetFrameHex() string {
+	if x != nil {
+		return x.FrameHex
+	}
+	return ""
+}
+
+func (x *CriticalFrame) GetFrameLen() uint32 {
+	if x != nil {
+		return x.FrameLen
+	}
+	return 0
+}
+
+func (x *CriticalFrame) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CriticalFrame) GetSeq() uint32 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+type CriticalFramesData struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Dropped       uint32                 `protobuf:"varint,1,opt,name=dropped,proto3" json:"dropped,omitempty"`
+	Frames        []*CriticalFrame       `protobuf:"bytes,2,rep,name=frames,proto3" json:"frames,omitempty"`
+	Pending       uint32                 `protobuf:"varint,3,opt,name=pending,proto3" json:"pending,omitempty"`
+	Returned      uint32                 `protobuf:"varint,4,opt,name=returned,proto3" json:"returned,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CriticalFramesData) Reset() {
+	*x = CriticalFramesData{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CriticalFramesData) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CriticalFramesData) ProtoMessage() {}
+
+func (x *CriticalFramesData) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CriticalFramesData.ProtoReflect.Descriptor instead.
+func (*CriticalFramesData) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *CriticalFramesData) GetDropped() uint32 {
+	if x != nil {
+		return x.Dropped
+	}
+	return 0
+}
+
+func (x *CriticalFramesData) GetFrames() []*CriticalFrame {
+	if x != nil {
+		return x.Frames
+	}
+	return nil
+}
+
+func (x *CriticalFramesData) GetPending() uint32 {
+	if x != nil {
+		return x.Pending
+	}
+	return 0
+}
+
+func (x *CriticalFramesData) GetReturned() uint32 {
+	if x != nil {
+		return x.Returned
+	}
+	return 0
+}
+
+type AckCriticalFramesData struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AckedThrough  uint32                 `protobuf:"varint,1,opt,name=acked_through,json=ackedThrough,proto3" json:"acked_through,omitempty"`
+	Dropped       uint32                 `protobuf:"varint,2,opt,name=dropped,proto3" json:"dropped,omitempty"`
+	Pending       uint32                 `protobuf:"varint,3,opt,name=pending,proto3" json:"pending,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AckCriticalFramesData) Reset() {
+	*x = AckCriticalFramesData{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AckCriticalFramesData) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AckCriticalFramesData) ProtoMessage() {}
+
+func (x *AckCriticalFramesData) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AckCriticalFramesData.ProtoReflect.Descriptor instead.
+func (*AckCriticalFramesData) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *AckCriticalFramesData) GetAckedThrough() uint32 {
+	if x != nil {
+		return x.AckedThrough
+	}
+	return 0
+}
+
+func (x *AckCriticalFramesData) GetDropped() uint32 {
+	if x != nil {
+		return x.Dropped
+	}
+	return 0
+}
+
+func (x *AckCriticalFramesData) GetPending() uint32 {
+	if x != nil {
+		return x.Pending
+	}
+	return 0
+}
+
+type CriticalFrameEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       int32                  `protobuf:"varint,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	Dropped       uint32                 `protobuf:"varint,2,opt,name=dropped,proto3" json:"dropped,omitempty"`
+	FrameLen      uint32                 `protobuf:"varint,3,opt,name=frame_len,json=frameLen,proto3" json:"frame_len,omitempty"`
+	FrameHex      string                 `protobuf:"bytes,4,opt,name=frame_hex,json=frameHex,proto3" json:"frame_hex,omitempty"`
+	Kind          string                 `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
+	Seq           uint32                 `protobuf:"varint,6,opt,name=seq,proto3" json:"seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CriticalFrameEvent) Reset() {
+	*x = CriticalFrameEvent{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CriticalFrameEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CriticalFrameEvent) ProtoMessage() {}
+
+func (x *CriticalFrameEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CriticalFrameEvent.ProtoReflect.Descriptor instead.
+func (*CriticalFrameEvent) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *CriticalFrameEvent) GetChannel() int32 {
+	if x != nil {
+		return x.Channel
+	}
+	return 0
+}
+
+func (x *CriticalFrameEvent) GetDropped() uint32 {
+	if x != nil {
+		return x.Dropped
+	}
+	return 0
+}
+
+func (x *CriticalFrameEvent) GetFrameLen() uint32 {
+	if x != nil {
+		return x.FrameLen
+	}
+	return 0
+}
+
+func (x *CriticalFrameEvent) GetFrameHex() string {
+	if x != nil {
+		return x.FrameHex
+	}
+	return ""
+}
+
+func (x *CriticalFrameEvent) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CriticalFrameEvent) GetSeq() uint32 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
 type Client struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AgeMs         int64                  `protobuf:"varint,1,opt,name=age_ms,json=ageMs,proto3" json:"age_ms,omitempty"`
@@ -3186,7 +3596,7 @@ type Client struct {
 
 func (x *Client) Reset() {
 	*x = Client{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[46]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3198,7 +3608,7 @@ func (x *Client) String() string {
 func (*Client) ProtoMessage() {}
 
 func (x *Client) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[46]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3211,7 +3621,7 @@ func (x *Client) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Client.ProtoReflect.Descriptor instead.
 func (*Client) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{46}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *Client) GetAgeMs() int64 {
@@ -3305,7 +3715,7 @@ type ClientsData struct {
 
 func (x *ClientsData) Reset() {
 	*x = ClientsData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[47]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3317,7 +3727,7 @@ func (x *ClientsData) String() string {
 func (*ClientsData) ProtoMessage() {}
 
 func (x *ClientsData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[47]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3330,7 +3740,7 @@ func (x *ClientsData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientsData.ProtoReflect.Descriptor instead.
 func (*ClientsData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{47}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ClientsData) GetClients() []*Client {
@@ -3397,7 +3807,7 @@ type RogueApData struct {
 
 func (x *RogueApData) Reset() {
 	*x = RogueApData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[48]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3409,7 +3819,7 @@ func (x *RogueApData) String() string {
 func (*RogueApData) ProtoMessage() {}
 
 func (x *RogueApData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[48]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3422,7 +3832,7 @@ func (x *RogueApData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RogueApData.ProtoReflect.Descriptor instead.
 func (*RogueApData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{48}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *RogueApData) GetActive() bool {
@@ -3535,7 +3945,7 @@ type WirelessNetwork struct {
 
 func (x *WirelessNetwork) Reset() {
 	*x = WirelessNetwork{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[49]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3547,7 +3957,7 @@ func (x *WirelessNetwork) String() string {
 func (*WirelessNetwork) ProtoMessage() {}
 
 func (x *WirelessNetwork) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[49]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3560,7 +3970,7 @@ func (x *WirelessNetwork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WirelessNetwork.ProtoReflect.Descriptor instead.
 func (*WirelessNetwork) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{49}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *WirelessNetwork) GetBssid() string {
@@ -3651,7 +4061,7 @@ type WifiScanData struct {
 
 func (x *WifiScanData) Reset() {
 	*x = WifiScanData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[50]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3663,7 +4073,7 @@ func (x *WifiScanData) String() string {
 func (*WifiScanData) ProtoMessage() {}
 
 func (x *WifiScanData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[50]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3676,7 +4086,7 @@ func (x *WifiScanData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiScanData.ProtoReflect.Descriptor instead.
 func (*WifiScanData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{50}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *WifiScanData) GetCount() int32 {
@@ -3717,7 +4127,7 @@ type WifiConnectData struct {
 
 func (x *WifiConnectData) Reset() {
 	*x = WifiConnectData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[51]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3729,7 +4139,7 @@ func (x *WifiConnectData) String() string {
 func (*WifiConnectData) ProtoMessage() {}
 
 func (x *WifiConnectData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[51]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3742,7 +4152,7 @@ func (x *WifiConnectData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiConnectData.ProtoReflect.Descriptor instead.
 func (*WifiConnectData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{51}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *WifiConnectData) GetConnecting() bool {
@@ -3815,7 +4225,7 @@ type WifiStatusData struct {
 
 func (x *WifiStatusData) Reset() {
 	*x = WifiStatusData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[52]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3827,7 +4237,7 @@ func (x *WifiStatusData) String() string {
 func (*WifiStatusData) ProtoMessage() {}
 
 func (x *WifiStatusData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[52]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3840,7 +4250,7 @@ func (x *WifiStatusData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiStatusData.ProtoReflect.Descriptor instead.
 func (*WifiStatusData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{52}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *WifiStatusData) GetAssociated() bool {
@@ -3946,7 +4356,7 @@ type WifiDisconnectData struct {
 
 func (x *WifiDisconnectData) Reset() {
 	*x = WifiDisconnectData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[53]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3958,7 +4368,7 @@ func (x *WifiDisconnectData) String() string {
 func (*WifiDisconnectData) ProtoMessage() {}
 
 func (x *WifiDisconnectData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[53]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3971,7 +4381,7 @@ func (x *WifiDisconnectData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiDisconnectData.ProtoReflect.Descriptor instead.
 func (*WifiDisconnectData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{53}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *WifiDisconnectData) GetConnected() bool {
@@ -4011,7 +4421,7 @@ type UpgradeData struct {
 
 func (x *UpgradeData) Reset() {
 	*x = UpgradeData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[54]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4023,7 +4433,7 @@ func (x *UpgradeData) String() string {
 func (*UpgradeData) ProtoMessage() {}
 
 func (x *UpgradeData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[54]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4036,7 +4446,7 @@ func (x *UpgradeData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeData.ProtoReflect.Descriptor instead.
 func (*UpgradeData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{54}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *UpgradeData) GetMessage() string {
@@ -4101,7 +4511,7 @@ type WifiConnectProgress struct {
 
 func (x *WifiConnectProgress) Reset() {
 	*x = WifiConnectProgress{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[55]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4113,7 +4523,7 @@ func (x *WifiConnectProgress) String() string {
 func (*WifiConnectProgress) ProtoMessage() {}
 
 func (x *WifiConnectProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[55]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4126,7 +4536,7 @@ func (x *WifiConnectProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WifiConnectProgress.ProtoReflect.Descriptor instead.
 func (*WifiConnectProgress) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{55}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *WifiConnectProgress) GetErrorCode() string {
@@ -4218,7 +4628,7 @@ type UpgradeProgress struct {
 
 func (x *UpgradeProgress) Reset() {
 	*x = UpgradeProgress{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[56]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4230,7 +4640,7 @@ func (x *UpgradeProgress) String() string {
 func (*UpgradeProgress) ProtoMessage() {}
 
 func (x *UpgradeProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[56]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4243,7 +4653,7 @@ func (x *UpgradeProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeProgress.ProtoReflect.Descriptor instead.
 func (*UpgradeProgress) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{56}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *UpgradeProgress) GetBytesDone() int32 {
@@ -4331,6 +4741,7 @@ type Event struct {
 	//	*Event_BufferOverflow
 	//	*Event_WifiConnectProgress
 	//	*Event_UpgradeProgress
+	//	*Event_CriticalFrame
 	Data          isEvent_Data `protobuf_oneof:"data"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4338,7 +4749,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[57]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4350,7 +4761,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[57]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4363,7 +4774,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{57}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *Event) GetEvent() string {
@@ -4407,6 +4818,15 @@ func (x *Event) GetUpgradeProgress() *UpgradeProgress {
 	return nil
 }
 
+func (x *Event) GetCriticalFrame() *CriticalFrameEvent {
+	if x != nil {
+		if x, ok := x.Data.(*Event_CriticalFrame); ok {
+			return x.CriticalFrame
+		}
+	}
+	return nil
+}
+
 type isEvent_Data interface {
 	isEvent_Data()
 }
@@ -4423,11 +4843,17 @@ type Event_UpgradeProgress struct {
 	UpgradeProgress *UpgradeProgress `protobuf:"bytes,12,opt,name=upgrade_progress,json=upgradeProgress,proto3,oneof"`
 }
 
+type Event_CriticalFrame struct {
+	CriticalFrame *CriticalFrameEvent `protobuf:"bytes,13,opt,name=critical_frame,json=criticalFrame,proto3,oneof"`
+}
+
 func (*Event_BufferOverflow) isEvent_Data() {}
 
 func (*Event_WifiConnectProgress) isEvent_Data() {}
 
 func (*Event_UpgradeProgress) isEvent_Data() {}
+
+func (*Event_CriticalFrame) isEvent_Data() {}
 
 type BufferOverflowData struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -4440,7 +4866,7 @@ type BufferOverflowData struct {
 
 func (x *BufferOverflowData) Reset() {
 	*x = BufferOverflowData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[58]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4452,7 +4878,7 @@ func (x *BufferOverflowData) String() string {
 func (*BufferOverflowData) ProtoMessage() {}
 
 func (x *BufferOverflowData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[58]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4465,7 +4891,7 @@ func (x *BufferOverflowData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BufferOverflowData.ProtoReflect.Descriptor instead.
 func (*BufferOverflowData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{58}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *BufferOverflowData) GetBufferSizeBytes() uint32 {
@@ -4493,7 +4919,7 @@ var File_pwn4c_v1_control_proto protoreflect.FileDescriptor
 
 const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\n" +
-	"\x16pwn4c/v1/control.proto\x12\bpwn4c.v1\"\xbb\f\n" +
+	"\x16pwn4c/v1/control.proto\x12\bpwn4c.v1\"\xe5\r\n" +
 	"\aRequest\x12C\n" +
 	"\rget_challenge\x18\x01 \x01(\v2\x1c.pwn4c.v1.GetChallengeParamsH\x00R\fgetChallenge\x12*\n" +
 	"\x04auth\x18\x02 \x01(\v2\x14.pwn4c.v1.AuthParamsH\x00R\x04auth\x12:\n" +
@@ -4527,7 +4953,9 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\vwifi_status\x18\x17 \x01(\v2\x1a.pwn4c.v1.WifiStatusParamsH\x00R\n" +
 	"wifiStatus\x12I\n" +
 	"\x0fwifi_disconnect\x18\x18 \x01(\v2\x1e.pwn4c.v1.WifiDisconnectParamsH\x00R\x0ewifiDisconnect\x123\n" +
-	"\aupgrade\x18\x19 \x01(\v2\x17.pwn4c.v1.UpgradeParamsH\x00R\aupgradeB\b\n" +
+	"\aupgrade\x18\x19 \x01(\v2\x17.pwn4c.v1.UpgradeParamsH\x00R\aupgrade\x12S\n" +
+	"\x13get_critical_frames\x18\x1a \x01(\v2!.pwn4c.v1.GetCriticalFramesParamsH\x00R\x11getCriticalFrames\x12S\n" +
+	"\x13ack_critical_frames\x18\x1b \x01(\v2!.pwn4c.v1.AckCriticalFramesParamsH\x00R\x11ackCriticalFramesB\b\n" +
 	"\x06params\"5\n" +
 	"\x05Error\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
@@ -4600,7 +5028,14 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\x06offset\x18\x01 \x01(\x05H\x00R\x06offset\x88\x01\x01\x12\x19\n" +
 	"\x05reset\x18\x02 \x01(\bH\x01R\x05reset\x88\x01\x01B\t\n" +
 	"\a_offsetB\b\n" +
-	"\x06_reset\"_\n" +
+	"\x06_reset\">\n" +
+	"\x17GetCriticalFramesParams\x12\x19\n" +
+	"\x05limit\x18\x01 \x01(\x05H\x00R\x05limit\x88\x01\x01B\b\n" +
+	"\x06_limit\"O\n" +
+	"\x17AckCriticalFramesParams\x12$\n" +
+	"\vthrough_seq\x18\x01 \x01(\rH\x00R\n" +
+	"throughSeq\x88\x01\x01B\x0e\n" +
+	"\f_through_seq\"_\n" +
 	"\x10GetClientsParams\x12\x1b\n" +
 	"\x06offset\x18\x01 \x01(\x05H\x00R\x06offset\x88\x01\x01\x12\x19\n" +
 	"\x05reset\x18\x02 \x01(\bH\x01R\x05reset\x88\x01\x01B\t\n" +
@@ -4777,7 +5212,29 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\x06offset\x18\x03 \x01(\x05R\x06offset\x12\x1a\n" +
 	"\breturned\x18\x04 \x01(\x05R\breturned\x12\x18\n" +
 	"\atracked\x18\x05 \x01(\x05R\atracked\x12\x1c\n" +
-	"\ttruncated\x18\x06 \x01(\bR\ttruncated\"\x90\x02\n" +
+	"\ttruncated\x18\x06 \x01(\bR\ttruncated\"\x89\x01\n" +
+	"\rCriticalFrame\x12\x18\n" +
+	"\achannel\x18\x01 \x01(\x05R\achannel\x12\x1b\n" +
+	"\tframe_hex\x18\x02 \x01(\tR\bframeHex\x12\x1b\n" +
+	"\tframe_len\x18\x03 \x01(\rR\bframeLen\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x10\n" +
+	"\x03seq\x18\x05 \x01(\rR\x03seq\"\x95\x01\n" +
+	"\x12CriticalFramesData\x12\x18\n" +
+	"\adropped\x18\x01 \x01(\rR\adropped\x12/\n" +
+	"\x06frames\x18\x02 \x03(\v2\x17.pwn4c.v1.CriticalFrameR\x06frames\x12\x18\n" +
+	"\apending\x18\x03 \x01(\rR\apending\x12\x1a\n" +
+	"\breturned\x18\x04 \x01(\rR\breturned\"p\n" +
+	"\x15AckCriticalFramesData\x12#\n" +
+	"\racked_through\x18\x01 \x01(\rR\fackedThrough\x12\x18\n" +
+	"\adropped\x18\x02 \x01(\rR\adropped\x12\x18\n" +
+	"\apending\x18\x03 \x01(\rR\apending\"\xa8\x01\n" +
+	"\x12CriticalFrameEvent\x12\x18\n" +
+	"\achannel\x18\x01 \x01(\x05R\achannel\x12\x18\n" +
+	"\adropped\x18\x02 \x01(\rR\adropped\x12\x1b\n" +
+	"\tframe_len\x18\x03 \x01(\rR\bframeLen\x12\x1b\n" +
+	"\tframe_hex\x18\x04 \x01(\tR\bframeHex\x12\x12\n" +
+	"\x04kind\x18\x05 \x01(\tR\x04kind\x12\x10\n" +
+	"\x03seq\x18\x06 \x01(\rR\x03seq\"\x90\x02\n" +
 	"\x06Client\x12\x15\n" +
 	"\x06age_ms\x18\x01 \x01(\x03R\x05ageMs\x12\x1e\n" +
 	"\n" +
@@ -4901,13 +5358,14 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\trebooting\x18\t \x01(\bR\trebooting\x12\x14\n" +
 	"\x05state\x18\n" +
 	" \x01(\tR\x05state\x12\x1a\n" +
-	"\bterminal\x18\v \x01(\bR\bterminal\"\x8b\x02\n" +
+	"\bterminal\x18\v \x01(\bR\bterminal\"\xd2\x02\n" +
 	"\x05Event\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12G\n" +
 	"\x0fbuffer_overflow\x18\n" +
 	" \x01(\v2\x1c.pwn4c.v1.BufferOverflowDataH\x00R\x0ebufferOverflow\x12S\n" +
 	"\x15wifi_connect_progress\x18\v \x01(\v2\x1d.pwn4c.v1.WifiConnectProgressH\x00R\x13wifiConnectProgress\x12F\n" +
-	"\x10upgrade_progress\x18\f \x01(\v2\x19.pwn4c.v1.UpgradeProgressH\x00R\x0fupgradeProgressB\x06\n" +
+	"\x10upgrade_progress\x18\f \x01(\v2\x19.pwn4c.v1.UpgradeProgressH\x00R\x0fupgradeProgress\x12E\n" +
+	"\x0ecritical_frame\x18\r \x01(\v2\x1c.pwn4c.v1.CriticalFrameEventH\x00R\rcriticalFrameB\x06\n" +
 	"\x04data\"\x81\x01\n" +
 	"\x12BufferOverflowData\x12*\n" +
 	"\x11buffer_size_bytes\x18\x01 \x01(\rR\x0fbufferSizeBytes\x12\x18\n" +
@@ -4926,67 +5384,73 @@ func file_pwn4c_v1_control_proto_rawDescGZIP() []byte {
 	return file_pwn4c_v1_control_proto_rawDescData
 }
 
-var file_pwn4c_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
+var file_pwn4c_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_pwn4c_v1_control_proto_goTypes = []any{
-	(*Request)(nil),              // 0: pwn4c.v1.Request
-	(*Error)(nil),                // 1: pwn4c.v1.Error
-	(*GetChallengeParams)(nil),   // 2: pwn4c.v1.GetChallengeParams
-	(*AuthParams)(nil),           // 3: pwn4c.v1.AuthParams
-	(*GetStatusParams)(nil),      // 4: pwn4c.v1.GetStatusParams
-	(*StartMonitorParams)(nil),   // 5: pwn4c.v1.StartMonitorParams
-	(*StopMonitorParams)(nil),    // 6: pwn4c.v1.StopMonitorParams
-	(*RestoreNormalParams)(nil),  // 7: pwn4c.v1.RestoreNormalParams
-	(*SetChannelParams)(nil),     // 8: pwn4c.v1.SetChannelParams
-	(*SetFilterParams)(nil),      // 9: pwn4c.v1.SetFilterParams
-	(*HopStartParams)(nil),       // 10: pwn4c.v1.HopStartParams
-	(*HopStopParams)(nil),        // 11: pwn4c.v1.HopStopParams
-	(*SendInjectionParams)(nil),  // 12: pwn4c.v1.SendInjectionParams
-	(*SetTxPowerParams)(nil),     // 13: pwn4c.v1.SetTxPowerParams
-	(*SetMacParams)(nil),         // 14: pwn4c.v1.SetMacParams
-	(*RebootParams)(nil),         // 15: pwn4c.v1.RebootParams
-	(*GetDiagnosticsParams)(nil), // 16: pwn4c.v1.GetDiagnosticsParams
-	(*GetHandshakesParams)(nil),  // 17: pwn4c.v1.GetHandshakesParams
-	(*GetClientsParams)(nil),     // 18: pwn4c.v1.GetClientsParams
-	(*StartRogueApParams)(nil),   // 19: pwn4c.v1.StartRogueApParams
-	(*StopRogueApParams)(nil),    // 20: pwn4c.v1.StopRogueApParams
-	(*GetRogueApParams)(nil),     // 21: pwn4c.v1.GetRogueApParams
-	(*WifiScanParams)(nil),       // 22: pwn4c.v1.WifiScanParams
-	(*WifiConnectParams)(nil),    // 23: pwn4c.v1.WifiConnectParams
-	(*WifiStatusParams)(nil),     // 24: pwn4c.v1.WifiStatusParams
-	(*WifiDisconnectParams)(nil), // 25: pwn4c.v1.WifiDisconnectParams
-	(*UpgradeParams)(nil),        // 26: pwn4c.v1.UpgradeParams
-	(*ChallengeData)(nil),        // 27: pwn4c.v1.ChallengeData
-	(*AuthData)(nil),             // 28: pwn4c.v1.AuthData
-	(*StatusData)(nil),           // 29: pwn4c.v1.StatusData
-	(*StartMonitorData)(nil),     // 30: pwn4c.v1.StartMonitorData
-	(*StopMonitorData)(nil),      // 31: pwn4c.v1.StopMonitorData
-	(*RestoreNormalData)(nil),    // 32: pwn4c.v1.RestoreNormalData
-	(*SetChannelData)(nil),       // 33: pwn4c.v1.SetChannelData
-	(*SetFilterData)(nil),        // 34: pwn4c.v1.SetFilterData
-	(*HopStartData)(nil),         // 35: pwn4c.v1.HopStartData
-	(*HopStopData)(nil),          // 36: pwn4c.v1.HopStopData
-	(*InjectionData)(nil),        // 37: pwn4c.v1.InjectionData
-	(*TxPowerData)(nil),          // 38: pwn4c.v1.TxPowerData
-	(*MacData)(nil),              // 39: pwn4c.v1.MacData
-	(*RebootData)(nil),           // 40: pwn4c.v1.RebootData
-	(*DiagnosticsMemory)(nil),    // 41: pwn4c.v1.DiagnosticsMemory
-	(*DiagnosticsWireless)(nil),  // 42: pwn4c.v1.DiagnosticsWireless
-	(*DiagnosticsData)(nil),      // 43: pwn4c.v1.DiagnosticsData
-	(*Handshake)(nil),            // 44: pwn4c.v1.Handshake
-	(*HandshakesData)(nil),       // 45: pwn4c.v1.HandshakesData
-	(*Client)(nil),               // 46: pwn4c.v1.Client
-	(*ClientsData)(nil),          // 47: pwn4c.v1.ClientsData
-	(*RogueApData)(nil),          // 48: pwn4c.v1.RogueApData
-	(*WirelessNetwork)(nil),      // 49: pwn4c.v1.WirelessNetwork
-	(*WifiScanData)(nil),         // 50: pwn4c.v1.WifiScanData
-	(*WifiConnectData)(nil),      // 51: pwn4c.v1.WifiConnectData
-	(*WifiStatusData)(nil),       // 52: pwn4c.v1.WifiStatusData
-	(*WifiDisconnectData)(nil),   // 53: pwn4c.v1.WifiDisconnectData
-	(*UpgradeData)(nil),          // 54: pwn4c.v1.UpgradeData
-	(*WifiConnectProgress)(nil),  // 55: pwn4c.v1.WifiConnectProgress
-	(*UpgradeProgress)(nil),      // 56: pwn4c.v1.UpgradeProgress
-	(*Event)(nil),                // 57: pwn4c.v1.Event
-	(*BufferOverflowData)(nil),   // 58: pwn4c.v1.BufferOverflowData
+	(*Request)(nil),                 // 0: pwn4c.v1.Request
+	(*Error)(nil),                   // 1: pwn4c.v1.Error
+	(*GetChallengeParams)(nil),      // 2: pwn4c.v1.GetChallengeParams
+	(*AuthParams)(nil),              // 3: pwn4c.v1.AuthParams
+	(*GetStatusParams)(nil),         // 4: pwn4c.v1.GetStatusParams
+	(*StartMonitorParams)(nil),      // 5: pwn4c.v1.StartMonitorParams
+	(*StopMonitorParams)(nil),       // 6: pwn4c.v1.StopMonitorParams
+	(*RestoreNormalParams)(nil),     // 7: pwn4c.v1.RestoreNormalParams
+	(*SetChannelParams)(nil),        // 8: pwn4c.v1.SetChannelParams
+	(*SetFilterParams)(nil),         // 9: pwn4c.v1.SetFilterParams
+	(*HopStartParams)(nil),          // 10: pwn4c.v1.HopStartParams
+	(*HopStopParams)(nil),           // 11: pwn4c.v1.HopStopParams
+	(*SendInjectionParams)(nil),     // 12: pwn4c.v1.SendInjectionParams
+	(*SetTxPowerParams)(nil),        // 13: pwn4c.v1.SetTxPowerParams
+	(*SetMacParams)(nil),            // 14: pwn4c.v1.SetMacParams
+	(*RebootParams)(nil),            // 15: pwn4c.v1.RebootParams
+	(*GetDiagnosticsParams)(nil),    // 16: pwn4c.v1.GetDiagnosticsParams
+	(*GetHandshakesParams)(nil),     // 17: pwn4c.v1.GetHandshakesParams
+	(*GetCriticalFramesParams)(nil), // 18: pwn4c.v1.GetCriticalFramesParams
+	(*AckCriticalFramesParams)(nil), // 19: pwn4c.v1.AckCriticalFramesParams
+	(*GetClientsParams)(nil),        // 20: pwn4c.v1.GetClientsParams
+	(*StartRogueApParams)(nil),      // 21: pwn4c.v1.StartRogueApParams
+	(*StopRogueApParams)(nil),       // 22: pwn4c.v1.StopRogueApParams
+	(*GetRogueApParams)(nil),        // 23: pwn4c.v1.GetRogueApParams
+	(*WifiScanParams)(nil),          // 24: pwn4c.v1.WifiScanParams
+	(*WifiConnectParams)(nil),       // 25: pwn4c.v1.WifiConnectParams
+	(*WifiStatusParams)(nil),        // 26: pwn4c.v1.WifiStatusParams
+	(*WifiDisconnectParams)(nil),    // 27: pwn4c.v1.WifiDisconnectParams
+	(*UpgradeParams)(nil),           // 28: pwn4c.v1.UpgradeParams
+	(*ChallengeData)(nil),           // 29: pwn4c.v1.ChallengeData
+	(*AuthData)(nil),                // 30: pwn4c.v1.AuthData
+	(*StatusData)(nil),              // 31: pwn4c.v1.StatusData
+	(*StartMonitorData)(nil),        // 32: pwn4c.v1.StartMonitorData
+	(*StopMonitorData)(nil),         // 33: pwn4c.v1.StopMonitorData
+	(*RestoreNormalData)(nil),       // 34: pwn4c.v1.RestoreNormalData
+	(*SetChannelData)(nil),          // 35: pwn4c.v1.SetChannelData
+	(*SetFilterData)(nil),           // 36: pwn4c.v1.SetFilterData
+	(*HopStartData)(nil),            // 37: pwn4c.v1.HopStartData
+	(*HopStopData)(nil),             // 38: pwn4c.v1.HopStopData
+	(*InjectionData)(nil),           // 39: pwn4c.v1.InjectionData
+	(*TxPowerData)(nil),             // 40: pwn4c.v1.TxPowerData
+	(*MacData)(nil),                 // 41: pwn4c.v1.MacData
+	(*RebootData)(nil),              // 42: pwn4c.v1.RebootData
+	(*DiagnosticsMemory)(nil),       // 43: pwn4c.v1.DiagnosticsMemory
+	(*DiagnosticsWireless)(nil),     // 44: pwn4c.v1.DiagnosticsWireless
+	(*DiagnosticsData)(nil),         // 45: pwn4c.v1.DiagnosticsData
+	(*Handshake)(nil),               // 46: pwn4c.v1.Handshake
+	(*HandshakesData)(nil),          // 47: pwn4c.v1.HandshakesData
+	(*CriticalFrame)(nil),           // 48: pwn4c.v1.CriticalFrame
+	(*CriticalFramesData)(nil),      // 49: pwn4c.v1.CriticalFramesData
+	(*AckCriticalFramesData)(nil),   // 50: pwn4c.v1.AckCriticalFramesData
+	(*CriticalFrameEvent)(nil),      // 51: pwn4c.v1.CriticalFrameEvent
+	(*Client)(nil),                  // 52: pwn4c.v1.Client
+	(*ClientsData)(nil),             // 53: pwn4c.v1.ClientsData
+	(*RogueApData)(nil),             // 54: pwn4c.v1.RogueApData
+	(*WirelessNetwork)(nil),         // 55: pwn4c.v1.WirelessNetwork
+	(*WifiScanData)(nil),            // 56: pwn4c.v1.WifiScanData
+	(*WifiConnectData)(nil),         // 57: pwn4c.v1.WifiConnectData
+	(*WifiStatusData)(nil),          // 58: pwn4c.v1.WifiStatusData
+	(*WifiDisconnectData)(nil),      // 59: pwn4c.v1.WifiDisconnectData
+	(*UpgradeData)(nil),             // 60: pwn4c.v1.UpgradeData
+	(*WifiConnectProgress)(nil),     // 61: pwn4c.v1.WifiConnectProgress
+	(*UpgradeProgress)(nil),         // 62: pwn4c.v1.UpgradeProgress
+	(*Event)(nil),                   // 63: pwn4c.v1.Event
+	(*BufferOverflowData)(nil),      // 64: pwn4c.v1.BufferOverflowData
 }
 var file_pwn4c_v1_control_proto_depIdxs = []int32{
 	2,  // 0: pwn4c.v1.Request.get_challenge:type_name -> pwn4c.v1.GetChallengeParams
@@ -5005,28 +5469,32 @@ var file_pwn4c_v1_control_proto_depIdxs = []int32{
 	15, // 13: pwn4c.v1.Request.reboot:type_name -> pwn4c.v1.RebootParams
 	16, // 14: pwn4c.v1.Request.get_diagnostics:type_name -> pwn4c.v1.GetDiagnosticsParams
 	17, // 15: pwn4c.v1.Request.get_handshakes:type_name -> pwn4c.v1.GetHandshakesParams
-	18, // 16: pwn4c.v1.Request.get_clients:type_name -> pwn4c.v1.GetClientsParams
-	19, // 17: pwn4c.v1.Request.start_rogue_ap:type_name -> pwn4c.v1.StartRogueApParams
-	20, // 18: pwn4c.v1.Request.stop_rogue_ap:type_name -> pwn4c.v1.StopRogueApParams
-	21, // 19: pwn4c.v1.Request.get_rogue_ap:type_name -> pwn4c.v1.GetRogueApParams
-	22, // 20: pwn4c.v1.Request.wifi_scan:type_name -> pwn4c.v1.WifiScanParams
-	23, // 21: pwn4c.v1.Request.wifi_connect:type_name -> pwn4c.v1.WifiConnectParams
-	24, // 22: pwn4c.v1.Request.wifi_status:type_name -> pwn4c.v1.WifiStatusParams
-	25, // 23: pwn4c.v1.Request.wifi_disconnect:type_name -> pwn4c.v1.WifiDisconnectParams
-	26, // 24: pwn4c.v1.Request.upgrade:type_name -> pwn4c.v1.UpgradeParams
-	41, // 25: pwn4c.v1.DiagnosticsData.memory:type_name -> pwn4c.v1.DiagnosticsMemory
-	42, // 26: pwn4c.v1.DiagnosticsData.wireless:type_name -> pwn4c.v1.DiagnosticsWireless
-	44, // 27: pwn4c.v1.HandshakesData.handshakes:type_name -> pwn4c.v1.Handshake
-	46, // 28: pwn4c.v1.ClientsData.clients:type_name -> pwn4c.v1.Client
-	49, // 29: pwn4c.v1.WifiScanData.networks:type_name -> pwn4c.v1.WirelessNetwork
-	58, // 30: pwn4c.v1.Event.buffer_overflow:type_name -> pwn4c.v1.BufferOverflowData
-	55, // 31: pwn4c.v1.Event.wifi_connect_progress:type_name -> pwn4c.v1.WifiConnectProgress
-	56, // 32: pwn4c.v1.Event.upgrade_progress:type_name -> pwn4c.v1.UpgradeProgress
-	33, // [33:33] is the sub-list for method output_type
-	33, // [33:33] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	20, // 16: pwn4c.v1.Request.get_clients:type_name -> pwn4c.v1.GetClientsParams
+	21, // 17: pwn4c.v1.Request.start_rogue_ap:type_name -> pwn4c.v1.StartRogueApParams
+	22, // 18: pwn4c.v1.Request.stop_rogue_ap:type_name -> pwn4c.v1.StopRogueApParams
+	23, // 19: pwn4c.v1.Request.get_rogue_ap:type_name -> pwn4c.v1.GetRogueApParams
+	24, // 20: pwn4c.v1.Request.wifi_scan:type_name -> pwn4c.v1.WifiScanParams
+	25, // 21: pwn4c.v1.Request.wifi_connect:type_name -> pwn4c.v1.WifiConnectParams
+	26, // 22: pwn4c.v1.Request.wifi_status:type_name -> pwn4c.v1.WifiStatusParams
+	27, // 23: pwn4c.v1.Request.wifi_disconnect:type_name -> pwn4c.v1.WifiDisconnectParams
+	28, // 24: pwn4c.v1.Request.upgrade:type_name -> pwn4c.v1.UpgradeParams
+	18, // 25: pwn4c.v1.Request.get_critical_frames:type_name -> pwn4c.v1.GetCriticalFramesParams
+	19, // 26: pwn4c.v1.Request.ack_critical_frames:type_name -> pwn4c.v1.AckCriticalFramesParams
+	43, // 27: pwn4c.v1.DiagnosticsData.memory:type_name -> pwn4c.v1.DiagnosticsMemory
+	44, // 28: pwn4c.v1.DiagnosticsData.wireless:type_name -> pwn4c.v1.DiagnosticsWireless
+	46, // 29: pwn4c.v1.HandshakesData.handshakes:type_name -> pwn4c.v1.Handshake
+	48, // 30: pwn4c.v1.CriticalFramesData.frames:type_name -> pwn4c.v1.CriticalFrame
+	52, // 31: pwn4c.v1.ClientsData.clients:type_name -> pwn4c.v1.Client
+	55, // 32: pwn4c.v1.WifiScanData.networks:type_name -> pwn4c.v1.WirelessNetwork
+	64, // 33: pwn4c.v1.Event.buffer_overflow:type_name -> pwn4c.v1.BufferOverflowData
+	61, // 34: pwn4c.v1.Event.wifi_connect_progress:type_name -> pwn4c.v1.WifiConnectProgress
+	62, // 35: pwn4c.v1.Event.upgrade_progress:type_name -> pwn4c.v1.UpgradeProgress
+	51, // 36: pwn4c.v1.Event.critical_frame:type_name -> pwn4c.v1.CriticalFrameEvent
+	37, // [37:37] is the sub-list for method output_type
+	37, // [37:37] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_pwn4c_v1_control_proto_init() }
@@ -5060,6 +5528,8 @@ func file_pwn4c_v1_control_proto_init() {
 		(*Request_WifiStatus)(nil),
 		(*Request_WifiDisconnect)(nil),
 		(*Request_Upgrade)(nil),
+		(*Request_GetCriticalFrames)(nil),
+		(*Request_AckCriticalFrames)(nil),
 	}
 	file_pwn4c_v1_control_proto_msgTypes[3].OneofWrappers = []any{}
 	file_pwn4c_v1_control_proto_msgTypes[5].OneofWrappers = []any{}
@@ -5072,14 +5542,17 @@ func file_pwn4c_v1_control_proto_init() {
 	file_pwn4c_v1_control_proto_msgTypes[17].OneofWrappers = []any{}
 	file_pwn4c_v1_control_proto_msgTypes[18].OneofWrappers = []any{}
 	file_pwn4c_v1_control_proto_msgTypes[19].OneofWrappers = []any{}
-	file_pwn4c_v1_control_proto_msgTypes[22].OneofWrappers = []any{}
-	file_pwn4c_v1_control_proto_msgTypes[23].OneofWrappers = []any{}
-	file_pwn4c_v1_control_proto_msgTypes[26].OneofWrappers = []any{}
-	file_pwn4c_v1_control_proto_msgTypes[29].OneofWrappers = []any{}
-	file_pwn4c_v1_control_proto_msgTypes[57].OneofWrappers = []any{
+	file_pwn4c_v1_control_proto_msgTypes[20].OneofWrappers = []any{}
+	file_pwn4c_v1_control_proto_msgTypes[21].OneofWrappers = []any{}
+	file_pwn4c_v1_control_proto_msgTypes[24].OneofWrappers = []any{}
+	file_pwn4c_v1_control_proto_msgTypes[25].OneofWrappers = []any{}
+	file_pwn4c_v1_control_proto_msgTypes[28].OneofWrappers = []any{}
+	file_pwn4c_v1_control_proto_msgTypes[31].OneofWrappers = []any{}
+	file_pwn4c_v1_control_proto_msgTypes[63].OneofWrappers = []any{
 		(*Event_BufferOverflow)(nil),
 		(*Event_WifiConnectProgress)(nil),
 		(*Event_UpgradeProgress)(nil),
+		(*Event_CriticalFrame)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -5087,7 +5560,7 @@ func file_pwn4c_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pwn4c_v1_control_proto_rawDesc), len(file_pwn4c_v1_control_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   59,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

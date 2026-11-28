@@ -266,3 +266,51 @@ func TestProgressEventSchema(t *testing.T) {
 		t.Fatal("UpgradeData accepted fields")
 	}
 }
+
+func TestCriticalFrameSchema(t *testing.T) {
+	req := (&protocolv1.Request{}).ProtoReflect().Descriptor().Oneofs().ByName("params")
+	if req == nil {
+		t.Fatal("Request.params oneof missing")
+	}
+	if req.Fields().ByName("get_critical_frames").Number() != 26 {
+		t.Fatal("get_critical_frames field number")
+	}
+	if req.Fields().ByName("ack_critical_frames").Number() != 27 {
+		t.Fatal("ack_critical_frames field number")
+	}
+	if req.Fields().ByName("upgrade").Number() != 25 {
+		t.Fatal("upgrade was renumbered")
+	}
+	frame := (&protocolv1.CriticalFrame{}).ProtoReflect().Descriptor()
+	for _, name := range []protoreflect.Name{"channel", "frame_hex", "frame_len", "kind", "seq"} {
+		if frame.Fields().ByName(name) == nil {
+			t.Fatalf("CriticalFrame missing %s", name)
+		}
+	}
+	if frame.Fields().ByName("channel").Number() != 1 || frame.Fields().ByName("seq").Number() != 5 {
+		t.Fatal("CriticalFrame field numbers")
+	}
+	page := (&protocolv1.CriticalFramesData{}).ProtoReflect().Descriptor()
+	if page.Fields().ByName("dropped").Number() != 1 || page.Fields().ByName("frames").Number() != 2 ||
+		page.Fields().ByName("pending").Number() != 3 || page.Fields().ByName("returned").Number() != 4 {
+		t.Fatal("CriticalFramesData field numbers")
+	}
+	ack := (&protocolv1.AckCriticalFramesData{}).ProtoReflect().Descriptor()
+	if ack.Fields().ByName("acked_through").Number() != 1 || ack.Fields().ByName("pending").Number() != 3 {
+		t.Fatal("AckCriticalFramesData field numbers")
+	}
+	if (&protocolv1.AckCriticalFramesParams{}).ProtoReflect().Descriptor().Fields().ByName("through_seq").Number() != 1 {
+		t.Fatal("AckCriticalFramesParams.through_seq")
+	}
+	data := (&protocolv1.Event{}).ProtoReflect().Descriptor().Oneofs().ByName("data")
+	if data.Fields().ByName("critical_frame") == nil || data.Fields().ByName("critical_frame").Number() != 13 {
+		t.Fatal("critical_frame arm")
+	}
+	if data.Fields().ByName("upgrade_progress").Number() != 12 {
+		t.Fatal("upgrade_progress was renumbered")
+	}
+	ev := (&protocolv1.CriticalFrameEvent{}).ProtoReflect().Descriptor()
+	if ev.Fields().ByName("dropped").Number() != 2 || ev.Fields().ByName("seq").Number() != 6 {
+		t.Fatal("CriticalFrameEvent field numbers")
+	}
+}

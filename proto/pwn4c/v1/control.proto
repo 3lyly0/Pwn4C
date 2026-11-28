@@ -21,6 +21,10 @@ option go_package = "github.com/3lyly0/Pwn4C/internal/protocol/v1;protocolv1";
 // WIFI_CONNECT_PROGRESS and UPGRADE_PROGRESS are snprintf'd by the daemon
 // as {"id":null,"event","data"} lines, same as BUFFER_OVERFLOW. Do not
 // protojson-marshal Event. PROTO_VERSION stays 1.
+//
+// GET_CRITICAL_FRAMES, ACK_CRITICAL_FRAMES, and CRITICAL_FRAME are
+// snprintf'd NDJSON. CRITICAL_FRAME uses {"id":null,"event","data"}, same
+// as BUFFER_OVERFLOW. Do not protojson-marshal Event. PROTO_VERSION stays 1.
 
 message Request {
   oneof params {
@@ -49,6 +53,8 @@ message Request {
     WifiStatusParams wifi_status = 23;
     WifiDisconnectParams wifi_disconnect = 24;
     UpgradeParams upgrade = 25;
+    GetCriticalFramesParams get_critical_frames = 26;
+    AckCriticalFramesParams ack_critical_frames = 27;
   }
 }
 
@@ -109,6 +115,14 @@ message GetDiagnosticsParams {}
 message GetHandshakesParams {
   optional int32 offset = 1;
   optional bool reset = 2;
+}
+// limit omitted, 0, or > 4 is clamped to 4 by the daemon.
+message GetCriticalFramesParams {
+  optional int32 limit = 1;
+}
+// through_seq 0 is a no-op. A missing or negative value is INVALID_PARAMS.
+message AckCriticalFramesParams {
+  optional uint32 through_seq = 1;
 }
 message GetClientsParams {
   optional int32 offset = 1;
@@ -276,6 +290,32 @@ message HandshakesData {
   int32 tracked = 5;
   bool truncated = 6;
 }
+message CriticalFrame {
+  int32 channel = 1;
+  string frame_hex = 2;
+  uint32 frame_len = 3;
+  string kind = 4;
+  uint32 seq = 5;
+}
+message CriticalFramesData {
+  uint32 dropped = 1;
+  repeated CriticalFrame frames = 2;
+  uint32 pending = 3;
+  uint32 returned = 4;
+}
+message AckCriticalFramesData {
+  uint32 acked_through = 1;
+  uint32 dropped = 2;
+  uint32 pending = 3;
+}
+message CriticalFrameEvent {
+  int32 channel = 1;
+  uint32 dropped = 2;
+  uint32 frame_len = 3;
+  string frame_hex = 4;
+  string kind = 5;
+  uint32 seq = 6;
+}
 message Client {
   int64 age_ms = 1;
   bool associated = 2;
@@ -409,6 +449,7 @@ message Event {
     BufferOverflowData buffer_overflow = 10;
     WifiConnectProgress wifi_connect_progress = 11;
     UpgradeProgress upgrade_progress = 12;
+    CriticalFrameEvent critical_frame = 13;
   }
 }
 message BufferOverflowData {
