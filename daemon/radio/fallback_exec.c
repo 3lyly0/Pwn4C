@@ -39,6 +39,38 @@ int iw_run(const char *fmt, ...)
 
     return util_run_cmd(cmd);
 }
+
+/*
+ * iw_run_argv — Run iw with direct execve, no shell.
+ * Returns the exit status (0 = success, >0 = failure, -1 = fork/timeout).
+ */
+int iw_run_argv(char *const argv[])
+{
+    char   log_buf[256];
+    size_t pos = 0;
+    int    i;
+
+    if (!argv || !argv[0]) {
+        return -1;
+    }
+
+    /* Log the command for diagnostics (reconstruct the command line) */
+    for (i = 0; argv[i] != NULL && pos + 1 < sizeof(log_buf); i++) {
+        const char *p;
+
+        if (i > 0 && pos + 1 < sizeof(log_buf)) {
+            log_buf[pos++] = ' ';
+        }
+        for (p = argv[i]; *p != '\0' && pos + 1 < sizeof(log_buf); p++) {
+            log_buf[pos++] = *p;
+        }
+    }
+    log_buf[pos] = '\0';
+    util_log("iw", "argv: %s", log_buf);
+
+    return util_run_exec(argv, IW_TIMEOUT_SECS);
+}
+
 /*
  * radio_restore_normal — Re-enable UCI wireless profile and bring the
  * interface up in managed/AP mode.
