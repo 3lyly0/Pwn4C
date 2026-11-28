@@ -19,6 +19,7 @@ int run_wpa_psk_tests(void);
 int run_eapol_tests(void);
 int run_clients_tests(void);
 int run_rogue_ap_tests(void);
+int run_spawn_tests(void);
 
 int main(void)
 {
@@ -45,6 +46,8 @@ int main(void)
     failures += run_clients_tests();
     printf("\n");
     failures += run_rogue_ap_tests();
+    printf("\n");
+    failures += run_spawn_tests();
 
     printf("\n==============================================\n");
     if (failures > 0) {

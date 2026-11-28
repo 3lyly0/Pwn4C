@@ -282,6 +282,37 @@ int     util_run_cmd_timeout_quiet(const char *cmd, int timeout_secs);
 int     util_run_cmd_capture(const char *cmd, char *out, size_t outsz, int timeout_secs);
 /* util/run_exec.c — fork+execve(argv), never /bin/sh -c */
 int     util_run_exec(char *const argv[], int timeout_secs);
+
+typedef struct {
+    pid_t pid;        /* 0 = no child */
+    int   stdout_fd;  /* -1 = not capturing; never leave this at 0 */
+    int   exit_code;  /* WEXITSTATUS, 128+signal, or -1 on timeout */
+    bool  timed_out;
+} util_child_t;
+
+/* argv is char *const[]. Bare names use execvp after execve fails.
+ * environ is passed through. capture_stdout makes ch->stdout_fd a
+ * non-blocking read end. Returns 0, or -1 if fork/pipe failed.
+ * Does not wait. */
+int  util_spawn_argv(util_child_t *ch, char *const argv[], bool capture_stdout);
+
+/* Runs /bin/sh with a separate "-c" argument. Cold path. Not for hot paths. */
+int  util_spawn_shell(util_child_t *ch, const char *cmd);
+
+/* Returns 0 while running, 1 when reaped, -1 when no child.
+ * On timeout_ms > 0, SIGKILL then a blocking wait, timed_out=true, return 1.
+ * Does not close stdout_fd. */
+int  util_child_poll(util_child_t *ch, int timeout_ms, int64_t started_ms);
+
+/* SIGKILL+wait if pid > 0. close stdout_fd if >= 0. */
+void util_child_release(util_child_t *ch);
+
+/* Append available stdout. Returns 0 on EAGAIN/EOF, -1 on a real read error. */
+int  util_child_read(util_child_t *ch, char *buf, size_t *len, size_t cap);
+
+/* fork+setsid+execvp, no wait, stdio to /dev/null. Returns pid or -1. */
+int  util_spawn_detached_argv(char *const argv[]);
+
 int     util_run_detached(const char *cmd);
 void    util_json_escape(const char *in, char *out, size_t outsz);
 int     util_uptime_seconds(void);
