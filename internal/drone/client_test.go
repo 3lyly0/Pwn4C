@@ -124,3 +124,59 @@ func TestDoSkipsEventThenMatchesID(t *testing.T) {
 		t.Fatal("event was not delivered")
 	}
 }
+
+func TestDoReturnsMatchedReplyAfterCancel(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		buf := make([]byte, 1024)
+		n, _ := c.Read(buf)
+		id := extractID(buf[:n])
+		_, _ = c.Write([]byte("{\"id\":null,\"event\":\"BUFFER_OVERFLOW\",\"data\":{\"dropped_frames\":3,\"buffer_size_bytes\":262144,\"channel\":6}}\n"))
+		_, _ = c.Write([]byte("{\"id\":\"" + id + "\",\"status\":\"ok\",\"data\":{\"state\":\"idle\"}}\n"))
+
+		n, _ = c.Read(buf)
+		id2 := extractID(buf[:n])
+		_, _ = c.Write([]byte("{\"id\":\"" + id2 + "\",\"status\":\"ok\",\"data\":{\"state\":\"idle\"}}\n"))
+	}()
+
+	conn, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &ControlClient{conn: conn, reader: bufioReader(conn)}
+	client.OnEvent = func(ev AsyncEvent) { cancel() }
+	defer client.Close()
+
+	resp, err := client.Do(ctx, &protocolv1.Request{
+		Params: &protocolv1.Request_GetStatus{GetStatus: &protocolv1.GetStatusParams{}},
+	})
+	if err != nil {
+		t.Fatalf("Do after cancel-on-event: %v", err)
+	}
+	if resp.Status != "ok" || resp.ID == "" {
+		t.Fatalf("resp = %+v", resp)
+	}
+
+	resp, err = client.Do(context.Background(), &protocolv1.Request{
+		Params: &protocolv1.Request_GetStatus{GetStatus: &protocolv1.GetStatusParams{}},
+	})
+	if err != nil {
+		t.Fatalf("second Do: %v", err)
+	}
+	if resp.Status != "ok" {
+		t.Fatalf("second resp = %+v", resp)
+	}
+}

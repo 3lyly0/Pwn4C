@@ -163,10 +163,6 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 			// Stale reply for an earlier request; keep waiting for ours.
 			continue
 		}
-		if err := ctx.Err(); err != nil {
-			c.fail(ctx)
-			return nil, err
-		}
 		return &resp, nil
 	}
 }
