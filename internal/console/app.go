@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/3lyly0/Pwn4C/internal/drone"
 )
@@ -37,7 +38,7 @@ const shellMenu = `
 `
 
 func (s *shellState) run() {
-	defer s.client.Close()
+	defer s.session.Close()
 
 	for {
 		fmt.Print("\n╔══ Pwn4C shell — ")
@@ -77,6 +78,18 @@ func (s *shellState) dispatch(line string) bool {
 		line = line[:i]
 	}
 	line = strings.ToLower(line)
+
+	switch line {
+	case "jobs", "attach", "kill", "17", "18", "19", "q", "quit", "exit", "menu", "help", "h", "?":
+	default:
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		err := s.session.Ensure(ctx)
+		cancel()
+		if err != nil {
+			s.printf("[!] control session down: %v\n", err)
+			return true
+		}
+	}
 
 	switch line {
 	case "1", "status":
@@ -138,7 +151,11 @@ func (s *shellState) dispatch(line string) bool {
 // mode on would keep the single radio unavailable for 'connect'/'wifi', and a
 // stale capture vif makes netifd create phy0-ap1 on the next restart.
 func (s *shellState) stopMonitorQuietly() {
-	if err := s.client.StopMonitor(context.Background()); err != nil {
+	c := s.rpc()
+	if c == nil {
+		return
+	}
+	if err := c.StopMonitor(context.Background()); err != nil {
 		fmt.Printf("[!] Warning: failed to stop monitor mode: %v\n", err)
 	}
 }
@@ -172,12 +189,13 @@ func (s *shellState) startReceiver(outPath string) (*drone.FrameReceiver, *atomi
 // Run is the numbered menu. The cobra command resolves the target and dials
 // before calling Run. Close happens when the menu returns.
 func Run(client *drone.ControlClient, target string, in *bufio.Reader, ops Ops) {
+	session := drone.NewReconnecting(client, drone.ReconnectConfig{Addr: target})
 	s := &shellState{
-		client: client,
-		target: target,
-		in:     in,
-		ops:    ops,
-		jobs:   NewManager(),
+		session: session,
+		target:  target,
+		in:      in,
+		ops:     ops,
+		jobs:    NewManager(),
 	}
 	s.run()
 }

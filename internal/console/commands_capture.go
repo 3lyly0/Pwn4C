@@ -120,31 +120,31 @@ func (s *shellState) doListen(deauth bool) {
 			return
 		}
 
-		st, err := s.client.GetStatus(context.Background())
+		st, err := s.rpc().GetStatus(context.Background())
 		if err != nil {
 			fmt.Printf("[!] %v\n", err)
 			return
 		}
 		if !st.MonitorActive {
-			if err := s.client.StartMonitor(context.Background(), channel); err != nil {
+			if err := s.rpc().StartMonitor(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 				return
 			}
 		} else if st.Channel != channel {
-			if err := s.client.SetChannel(context.Background(), channel); err != nil {
+			if err := s.rpc().SetChannel(context.Background(), channel); err != nil {
 				fmt.Printf("[!] Failed to switch channel: %v\n", err)
 				return
 			}
 		}
 
-		if err := s.client.SetFilter(context.Background(), false, bssid); err != nil {
+		if err := s.rpc().SetFilter(context.Background(), false, bssid); err != nil {
 			fmt.Printf("[!] Warning: BPF filter failed: %v\n", err)
 		}
 
 		receiver, frames := s.startReceiver(outPath)
 		fmt.Printf("[+] Injecting %d deauth frames against %s...\n", count, bssid)
-		txBefore, txBeforeOK := s.ops.ReadInjectFrames(s.client)
-		res, err := s.client.InjectFrame(context.Background(), frameHex, count, 10, 0)
+		txBefore, txBeforeOK := s.ops.ReadInjectFrames(s.rpc())
+		res, err := s.rpc().InjectFrame(context.Background(), frameHex, count, 10, 0)
 		if err != nil {
 			receiver.Close()
 			fmt.Printf("[!] Injection failed: %v\n", err)
@@ -157,14 +157,14 @@ func (s *shellState) doListen(deauth bool) {
 				res.Failed, res.QueueMax)
 		}
 		if res.Pending > 0 {
-			if err := s.ops.WaitForTxDrain(s.client, 10*time.Second); err != nil {
+			if err := s.ops.WaitForTxDrain(s.rpc(), 10*time.Second); err != nil {
 				receiver.Close()
 				fmt.Printf("[!] Lost contact with the drone during TX: %v\n", err)
 				fmt.Println("    It may have reset — run `pwn4c discover` and check its uptime.")
 				return
 			}
 		}
-		s.ops.ReportTxDelta(s.client, txBefore, txBeforeOK, res.Sent+res.Pending)
+		s.ops.ReportTxDelta(s.rpc(), txBefore, txBeforeOK, res.Sent+res.Pending)
 		fmt.Println("[+] Deauth sent — listening for reconnections and handshakes.")
 		fmt.Printf("    Capturing %s -> %s\n", label, outPath)
 		fmt.Println("    Press Ctrl+C to stop.")
@@ -173,7 +173,7 @@ func (s *shellState) doListen(deauth bool) {
 
 		fmt.Println("\n[*] Stopping capture...")
 		receiver.Close()
-		_ = s.client.SetFilter(context.Background(), false, "")
+		_ = s.rpc().SetFilter(context.Background(), false, "")
 		s.stopMonitorQuietly()
 		fmt.Printf("[+] Capture saved: %s\n", outPath)
 		reportCapture(frames.Load())
@@ -284,7 +284,7 @@ func (s *shellState) doClients() {
 		}
 	}
 
-	st, err := s.client.GetStatus(context.Background())
+	st, err := s.rpc().GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -292,13 +292,13 @@ func (s *shellState) doClients() {
 
 	weStarted := false
 	if !st.MonitorActive {
-		if err := s.client.StartMonitor(context.Background(), channel); err != nil {
+		if err := s.rpc().StartMonitor(context.Background(), channel); err != nil {
 			fmt.Printf("[!] Failed to enter monitor mode: %v\n", err)
 			return
 		}
 		weStarted = true
 	} else if st.Channel != channel {
-		if err := s.client.SetChannel(context.Background(), channel); err != nil {
+		if err := s.rpc().SetChannel(context.Background(), channel); err != nil {
 			fmt.Printf("[!] Failed to switch channel: %v\n", err)
 			return
 		}
@@ -306,16 +306,16 @@ func (s *shellState) doClients() {
 
 	// A BSSID filter from an earlier listen session would hide every other
 	// station; the inventory wants the whole channel.
-	if err := s.client.SetFilter(context.Background(), false, ""); err != nil {
+	if err := s.rpc().SetFilter(context.Background(), false, ""); err != nil {
 		fmt.Printf("[!] Warning: failed to clear the frame filter: %v\n", err)
 	}
 
 	// A running session may already hold stations from an earlier run.
-	if _, err := s.client.GetClients(context.Background(), 0, true); err != nil {
+	if _, err := s.rpc().GetClients(context.Background(), 0, true); err != nil {
 		fmt.Printf("[!] Warning: failed to reset the client table: %v\n", err)
 	}
 
-	stations := s.ops.CollectClients(s.client, channel, seconds)
+	stations := s.ops.CollectClients(s.rpc(), channel, seconds)
 
 	if weStarted {
 		s.stopMonitorQuietly()

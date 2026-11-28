@@ -20,7 +20,7 @@ type shellNet struct {
 }
 
 type shellState struct {
-	client        *drone.ControlClient
+	session       *drone.ReconnectingClient
 	target        string
 	in            *bufio.Reader
 	nets          []drone.WirelessNetwork
@@ -29,6 +29,13 @@ type shellState struct {
 	jobs          *Manager
 	out           io.Writer
 	listenPersist bool
+}
+
+func (s *shellState) rpc() *drone.ControlClient {
+	if s.session == nil {
+		return nil
+	}
+	return s.session.Current()
 }
 
 func (s *shellState) printf(format string, args ...any) {

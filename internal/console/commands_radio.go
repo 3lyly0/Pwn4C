@@ -9,7 +9,7 @@ import (
 )
 
 func (s *shellState) doStatus() {
-	st, err := s.client.GetStatus(context.Background())
+	st, err := s.rpc().GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -32,7 +32,7 @@ func (s *shellState) doStatus() {
 
 func (s *shellState) doNetworks() {
 	fmt.Println("[*] Surveying networks (the drone sweeps channels 1-13)...")
-	nets, err := s.client.ScanNetworks(context.Background(), 4000)
+	nets, err := s.rpc().ScanNetworks(context.Background(), 4000)
 	if err != nil {
 		fmt.Printf("[!] Scan failed: %v\n", err)
 		return
@@ -90,7 +90,7 @@ func (s *shellState) doUse(arg string) {
 	fmt.Println("    Available actions: connect · listen · deauth · harvest")
 }
 func (s *shellState) doStop() {
-	st, err := s.client.GetStatus(context.Background())
+	st, err := s.rpc().GetStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -99,8 +99,8 @@ func (s *shellState) doStop() {
 		fmt.Println("[-] Monitor mode is not active.")
 		return
 	}
-	_ = s.client.StopHop(context.Background())
-	if err := s.client.StopMonitor(context.Background()); err != nil {
+	_ = s.rpc().StopHop(context.Background())
+	if err := s.rpc().StopMonitor(context.Background()); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}
@@ -138,7 +138,7 @@ func (s *shellState) doPower(arg string) {
 		fmt.Println("[!] Power must be 1-20.")
 		return
 	}
-	if err := s.client.SetTxPower(context.Background(), dbm); err != nil {
+	if err := s.rpc().SetTxPower(context.Background(), dbm); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}
@@ -149,7 +149,7 @@ func (s *shellState) doReboot() {
 	if !s.askYN("[*] Reboot the drone now?", false) {
 		return
 	}
-	if err := s.client.Reboot(context.Background()); err != nil {
+	if err := s.rpc().Reboot(context.Background()); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}

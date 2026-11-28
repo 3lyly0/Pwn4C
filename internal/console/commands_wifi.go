@@ -42,7 +42,7 @@ func (s *shellState) doConnect() {
 }
 
 func (s *shellState) doWifiStatus() {
-	st, err := s.client.WifiStatus(context.Background())
+	st, err := s.rpc().WifiStatus(context.Background())
 	if err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
@@ -60,7 +60,7 @@ func (s *shellState) doWifiStatus() {
 }
 
 func (s *shellState) doLeave() {
-	if err := s.client.WifiDisconnect(context.Background()); err != nil {
+	if err := s.rpc().WifiDisconnect(context.Background()); err != nil {
 		fmt.Printf("[!] %v\n", err)
 		return
 	}

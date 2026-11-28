@@ -20,31 +20,48 @@ func (s *shellState) launch(kind Kind, run func(ctx context.Context, log func(st
 }
 
 func (s *shellState) startHarvest(channel int, bssid, outPath string, timeout int, kick bool) {
-	client := s.client
+	session := s.session
 	ops := s.ops
 	s.launch(KindHarvest, func(ctx context.Context, log func(string), setProgress func(string)) error {
 		bg := context.Background()
-		st, err := client.GetStatus(bg)
+		var st *drone.StatusData
+		err := session.Once(bg, func(c *drone.ControlClient) error {
+			var err error
+			st, err = c.GetStatus(bg)
+			return err
+		})
 		if err != nil {
 			return err
 		}
 		weStarted := false
 		if !st.MonitorActive {
-			if err := client.StartMonitorOpts(bg, channel, true, timeout); err != nil {
+			if err := session.Once(bg, func(c *drone.ControlClient) error {
+				return c.StartMonitorOpts(bg, channel, true, timeout)
+			}); err != nil {
 				return err
 			}
 			weStarted = true
 		} else if st.Channel != channel {
-			if err := client.SetChannel(bg, channel); err != nil {
+			if err := session.Once(bg, func(c *drone.ControlClient) error {
+				return c.SetChannel(bg, channel)
+			}); err != nil {
 				return err
 			}
 		}
 		if weStarted {
-			defer func() { _ = client.StopMonitor(context.Background()) }()
+			defer func() {
+				_ = session.Once(context.Background(), func(c *drone.ControlClient) error {
+					return c.StopMonitor(context.Background())
+				})
+			}()
 		}
-		_ = client.SetFilter(bg, false, "")
+		_ = session.Once(bg, func(c *drone.ControlClient) error {
+			return c.SetFilter(bg, false, "")
+		})
 		if kick && bssid != "" {
-			ops.RunHarvestDeauth(client, bssid, "ff:ff:ff:ff:ff:ff", channel, 5)
+			if c := session.Current(); c != nil {
+				ops.RunHarvestDeauth(c, bssid, "ff:ff:ff:ff:ff:ff", channel, 5)
+			}
 		}
 		var cur drone.CriticalCursor
 		seenUnit := map[string]bool{}
@@ -55,14 +72,24 @@ func (s *shellState) startHarvest(channel int, bssid, outPath string, timeout in
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			fresh, err := cur.Pull(bg, client)
+			var fresh []drone.CriticalFrame
+			err := session.Call(bg, func(c *drone.ControlClient) error {
+				var err error
+				fresh, err = cur.Pull(bg, c)
+				return err
+			})
 			if err != nil {
 				return err
 			}
 			if len(fresh) > 0 {
 				log(fmt.Sprintf("critical frames +%d, acked through %d", len(fresh), cur.LastAcked))
 			}
-			page, err := client.GetAllHandshakes(bg)
+			var page []drone.Handshake
+			err = session.Call(bg, func(c *drone.ControlClient) error {
+				var err error
+				page, err = c.GetAllHandshakes(bg)
+				return err
+			})
 			if err != nil {
 				return err
 			}
@@ -103,20 +130,24 @@ func handshakeKey(h drone.Handshake) string {
 }
 
 func (s *shellState) startMonitor(channel int, bssid, outPath string, persist bool, ttlSec int) {
-	client := s.client
+	session := s.session
 	s.launch(KindMonitor, func(ctx context.Context, log func(string), setProgress func(string)) error {
 		bg := context.Background()
-		if err := client.StartMonitorOpts(bg, channel, persist, ttlSec); err != nil {
+		if err := session.Once(bg, func(c *drone.ControlClient) error {
+			return c.StartMonitorOpts(bg, channel, persist, ttlSec)
+		}); err != nil {
 			return err
 		}
 		if !persist {
-			defer func() { _ = client.StopMonitor(context.Background()) }()
+			defer func() {
+				_ = session.Once(context.Background(), func(c *drone.ControlClient) error {
+					return c.StopMonitor(context.Background())
+				})
+			}()
 		}
-		if bssid != "" {
-			_ = client.SetFilter(bg, false, bssid)
-		} else {
-			_ = client.SetFilter(bg, false, "")
-		}
+		_ = session.Once(bg, func(c *drone.ControlClient) error {
+			return c.SetFilter(bg, false, bssid)
+		})
 		log(fmt.Sprintf("monitor channel %d persist=%t ttl=%d -> %s", channel, persist, ttlSec, outPath))
 		var cur drone.CriticalCursor
 		frames := 0
@@ -127,7 +158,12 @@ func (s *shellState) startMonitor(channel int, bssid, outPath string, persist bo
 				}
 				return err
 			}
-			fresh, err := cur.Pull(bg, client)
+			var fresh []drone.CriticalFrame
+			err := session.Call(bg, func(c *drone.ControlClient) error {
+				var err error
+				fresh, err = cur.Pull(bg, c)
+				return err
+			})
 			if err != nil {
 				return err
 			}
@@ -146,39 +182,53 @@ func (s *shellState) startMonitor(channel int, bssid, outPath string, persist bo
 }
 
 func (s *shellState) startHop(channels []int, dwellMs int) {
-	client := s.client
+	session := s.session
 	s.launch(KindHopper, func(ctx context.Context, log func(string), setProgress func(string)) error {
 		bg := context.Background()
-		st, err := client.GetStatus(bg)
-		if err != nil {
+		var st *drone.StatusData
+		if err := session.Once(bg, func(c *drone.ControlClient) error {
+			var err error
+			st, err = c.GetStatus(bg)
+			return err
+		}); err != nil {
 			return err
 		}
 		if !st.MonitorActive {
-			if err := client.StartMonitor(bg, channels[0]); err != nil {
+			if err := session.Once(bg, func(c *drone.ControlClient) error {
+				return c.StartMonitor(bg, channels[0])
+			}); err != nil {
 				return err
 			}
 		}
-		if err := client.StartHop(bg, channels, dwellMs); err != nil {
+		if err := session.Once(bg, func(c *drone.ControlClient) error {
+			return c.StartHop(bg, channels, dwellMs)
+		}); err != nil {
 			return err
 		}
 		setProgress(fmt.Sprintf("channels=%v dwell=%dms", channels, dwellMs))
 		log(fmt.Sprintf("hopping %v", channels))
 		<-ctx.Done()
-		_ = client.StopHop(context.Background())
+		_ = session.Once(context.Background(), func(c *drone.ControlClient) error {
+			return c.StopHop(context.Background())
+		})
 		return ctx.Err()
 	})
 }
 
 func (s *shellState) startWifiConnect(ssid, password string, hidden bool) {
-	client := s.client
+	session := s.session
 	s.launch(KindWifiConnect, func(ctx context.Context, log func(string), setProgress func(string)) error {
 		bg := context.Background()
 		log(fmt.Sprintf("joining %q", ssid))
 		if hidden {
 			log("SSID was hidden; the drone will scan for it by name")
 		}
-		op, err := client.WifiConnect(bg, ssid, password, "", "", true)
-		if err != nil {
+		var op drone.AcceptedOp
+		if err := session.Once(bg, func(c *drone.ControlClient) error {
+			var err error
+			op, err = c.WifiConnect(bg, ssid, password, "", "", true)
+			return err
+		}); err != nil {
 			return err
 		}
 		waitCtx, cancel := context.WithCancel(bg)
@@ -190,19 +240,39 @@ func (s *shellState) startWifiConnect(ssid, password string, hidden bool) {
 			case <-waitCtx.Done():
 			}
 		}()
-		err = client.WaitWifiConnect(waitCtx, op.OpID, func(p drone.WifiConnectProgress) {
+		c := session.Current()
+		if c == nil {
+			return fmt.Errorf("control session down")
+		}
+		err := c.WaitWifiConnect(waitCtx, op.OpID, func(p drone.WifiConnectProgress) {
 			setProgress(fmt.Sprintf("%s %d%%", p.State, p.ProgressPct))
 			log(fmt.Sprintf("%s (%d%%)", p.State, p.ProgressPct))
 		})
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if err == nil {
+			return nil
+		}
+		// The wait reads the event stream, so a dropped socket surfaces here.
+		// Ask the reconnected drone whether the link came up anyway.
+		if eerr := session.Ensure(ctx); eerr != nil {
+			return err
+		}
+		var link *drone.WifiLinkStatus
+		if serr := session.Once(bg, func(c *drone.ControlClient) error {
+			var err error
+			link, err = c.WifiStatus(bg)
+			return err
+		}); serr == nil && link != nil && link.Connected {
+			return nil
+		}
 		return err
 	})
 }
 
 func (s *shellState) startUpgrade(imagePath string) {
-	client := s.client
+	session := s.session
 	target := s.target
 	s.launch(KindUpgrade, func(ctx context.Context, log func(string), setProgress func(string)) error {
 		size, sum, err := drone.ComputeImageMeta(imagePath)
@@ -221,8 +291,12 @@ func (s *shellState) startUpgrade(imagePath string) {
 		imageURL := fmt.Sprintf("http://%s:%d/image", localIP, server.Port())
 		log(fmt.Sprintf("serving %s", imageURL))
 		bg := context.Background()
-		op, err := client.Upgrade(bg, imageURL, size, sum)
-		if err != nil {
+		var op drone.AcceptedOp
+		if err := session.Once(bg, func(c *drone.ControlClient) error {
+			var err error
+			op, err = c.Upgrade(bg, imageURL, size, sum)
+			return err
+		}); err != nil {
 			return err
 		}
 		waitCtx, cancel := context.WithCancel(bg)
@@ -234,12 +308,25 @@ func (s *shellState) startUpgrade(imagePath string) {
 			case <-waitCtx.Done():
 			}
 		}()
-		err = client.WaitUpgrade(waitCtx, op.OpID, func(p drone.UpgradeProgress) {
+		c := session.Current()
+		if c == nil {
+			return fmt.Errorf("control session down")
+		}
+		sawReboot := false
+		err = c.WaitUpgrade(waitCtx, op.OpID, func(p drone.UpgradeProgress) {
+			if p.Rebooting {
+				sawReboot = true
+			}
 			setProgress(fmt.Sprintf("%s %d%%", p.State, p.ProgressPct))
 			log(fmt.Sprintf("%s %d%% (%d/%d)", p.State, p.ProgressPct, p.BytesDone, p.BytesTotal))
 		})
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if err != nil && sawReboot {
+			// The drone reboots before the terminal event, so a dropped socket
+			// after the reboot notice is the expected outcome.
+			return nil
 		}
 		return err
 	})
