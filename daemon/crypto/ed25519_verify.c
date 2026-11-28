@@ -1,4 +1,5 @@
 #include "ed25519_verify.h"
+#include "sha512.h"
 #include "../third_party/monocypher/monocypher.h"
 
 #include <string.h>
@@ -32,8 +33,11 @@ bool ed25519_verify_hex(const char *pubkey_hex,
                         const uint8_t *msg,
                         size_t msg_len)
 {
-    uint8_t pubkey[32];
-    uint8_t sig[64];
+    uint8_t    pubkey[32];
+    uint8_t    sig[64];
+    uint8_t    digest[64];
+    uint8_t    h[32];
+    sha512_ctx ctx;
 
     if (!pubkey_hex || !sig_hex || !msg) return false;
     if (strlen(pubkey_hex) != 64u) return false;
@@ -42,5 +46,12 @@ bool ed25519_verify_hex(const char *pubkey_hex,
     if (!hex_decode(pubkey_hex, pubkey, 32)) return false;
     if (!hex_decode(sig_hex,    sig,    64)) return false;
 
-    return crypto_eddsa_check(sig, pubkey, msg, msg_len) == 0;
+    sha512_init(&ctx);
+    sha512_update(&ctx, sig, 32u);
+    sha512_update(&ctx, pubkey, 32u);
+    sha512_update(&ctx, msg, msg_len);
+    sha512_final(&ctx, digest);
+
+    crypto_eddsa_reduce(h, digest);
+    return crypto_eddsa_check_equation(sig, pubkey, h) == 0;
 }
