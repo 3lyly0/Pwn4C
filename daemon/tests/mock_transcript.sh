@@ -32,7 +32,7 @@ echo ""
 
 # ── Step 2: Start daemon in mock mode with PSK enabled ────────────────────── #
 echo "[2] Starting pwn4cd --mock --psk $TEST_PSK..."
-$BINARY --mock --psk "$TEST_PSK" >"$LOG" 2>&1 &
+PWN4C_MOCK_OP_STEP_MS=150 $BINARY --mock --psk "$TEST_PSK" >"$LOG" 2>&1 &
 DAEMON_PID=$!
 sleep 0.4   # let it bind sockets
 
@@ -306,6 +306,107 @@ print("    [assert RESTORE_NORMAL: PASS]")
 unk = send_cmd({"id": "cmd-10", "command": "FROBNICATE", "params": {}})
 assert unk["status"] == "error" and unk["error"]["code"] == "INVALID_COMMAND"
 print("    [assert INVALID_COMMAND handling: PASS]")
+
+pending = b""
+side = []
+
+def read_one(timeout):
+    global pending
+    ctrl.settimeout(timeout)
+    while b"\n" not in pending:
+        chunk = ctrl.recv(4096)
+        if not chunk:
+            raise SystemExit("control connection closed")
+        pending += chunk
+    line, _, pending = pending.partition(b"\n")
+    return json.loads(line.decode())
+
+def cmd_until(obj, timeout=5.0):
+    ctrl.sendall((json.dumps(obj) + "\n").encode())
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        msg = read_one(max(0.2, deadline - time.time()))
+        if msg.get("event"):
+            side.append(msg)
+            continue
+        if msg.get("id") == obj["id"] and "status" in msg:
+            return msg
+    raise SystemExit("timeout waiting for " + obj["id"])
+
+def events_until_terminal(event_name, timeout=5.0):
+    global side
+    got = []
+    kept = []
+    for msg in side:
+        if msg.get("event") == event_name:
+            got.append(msg["data"])
+        else:
+            kept.append(msg)
+    side = kept
+    if got and got[-1].get("terminal") is True:
+        return got
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        msg = read_one(max(0.2, deadline - time.time()))
+        if msg.get("event") != event_name:
+            continue
+        got.append(msg["data"])
+        if msg["data"].get("terminal") is True:
+            return got
+    raise SystemExit("timeout waiting for terminal " + event_name)
+
+miss = cmd_until({"id": "cmd-wifi-miss", "command": "WIFI_CONNECT", "params": {}})
+assert miss["status"] == "error" and miss["error"]["code"] == "INVALID_PARAMS", miss
+print("    [assert WIFI_CONNECT missing ssid: PASS]")
+
+short = cmd_until({"id": "cmd-wifi-short", "command": "WIFI_CONNECT",
+                   "params": {"ssid": "lab", "psk": "abc"}})
+assert short["status"] == "error" and short["error"]["code"] == "INVALID_PARAMS", short
+print("    [assert WIFI_CONNECT short psk: PASS]")
+
+t0 = time.time()
+acc = cmd_until({"id": "cmd-wifi-ok", "command": "WIFI_CONNECT", "params": {
+    "ssid": "mock-uplink", "psk": "12345678", "encryption": "psk2", "share": True}})
+assert acc["status"] == "ok" and acc["data"]["accepted"] is True, acc
+assert acc["data"]["op"] == "wifi_connect" and acc["data"]["op_id"] >= 1, acc
+assert acc["data"]["connecting"] is True and acc["data"]["mock"] is True, acc
+assert acc["data"]["share"] is True and acc["data"]["ssid"] == "mock-uplink", acc
+st = cmd_until({"id": "cmd-wifi-stat", "command": "GET_STATUS", "params": {}})
+assert st["status"] == "ok" and "state" in st["data"], st
+assert time.time() - t0 < 2.0, time.time() - t0
+print("    [assert WIFI_CONNECT accepted and GET_STATUS did not wait: PASS]")
+
+busy = cmd_until({"id": "cmd-wifi-busy", "command": "WIFI_CONNECT",
+                  "params": {"ssid": "other", "psk": "12345678"}})
+assert busy["status"] == "error" and busy["error"]["code"] == "ALREADY_RUNNING", busy
+print("    [assert second WIFI_CONNECT is ALREADY_RUNNING: PASS]")
+
+evs = events_until_terminal("WIFI_CONNECT_PROGRESS")
+states = [e["state"] for e in evs]
+assert states[0] == "applying" and "bringing_up" in states and "waiting_dhcp" in states, evs
+assert any(e["state"] == "sharing" for e in evs), evs
+last = evs[-1]
+assert last["terminal"] is True and last["ok"] is True and last["state"] == "connected", last
+assert last["progress_pct"] == 100 and last["op_id"] == acc["data"]["op_id"], last
+assert last["mock"] is True, last
+print("    [assert WIFI_CONNECT_PROGRESS reaches connected: PASS]")
+
+bad = cmd_until({"id": "cmd-wifi-bad", "command": "WIFI_CONNECT",
+                 "params": {"ssid": "mock-fail", "psk": "12345678", "share": True}})
+assert bad["status"] == "ok" and bad["data"]["accepted"] is True, bad
+fev = events_until_terminal("WIFI_CONNECT_PROGRESS")
+assert fev[-1]["terminal"] is True and fev[-1]["ok"] is False, fev
+assert fev[-1]["state"] == "failed" and fev[-1]["error_code"] == "INTERFACE_ERROR", fev
+print("    [assert mock-fail WIFI_CONNECT terminal error: PASS]")
+
+cancel = cmd_until({"id": "cmd-wifi-cancel", "command": "WIFI_CONNECT",
+                    "params": {"ssid": "mock-uplink", "psk": "12345678", "share": False}})
+assert cancel["data"]["accepted"] is True, cancel
+disc = cmd_until({"id": "cmd-wifi-disc", "command": "WIFI_DISCONNECT", "params": {}})
+assert disc["status"] == "ok" and disc["data"]["connected"] is False and disc["data"]["mock"] is True, disc
+cev = events_until_terminal("WIFI_CONNECT_PROGRESS")
+assert cev[-1]["state"] == "cancelled" and cev[-1]["terminal"] is True and cev[-1]["ok"] is False, cev
+print("    [assert WIFI_DISCONNECT cancels an in-flight connect: PASS]")
 
 ctrl.close()
 udp.close()

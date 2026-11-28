@@ -69,7 +69,94 @@ void mock_run(daemon_t *d)
         if (g_mock_channel_delay_ms < 0) { g_mock_channel_delay_ms = 0; }
     }
 
+    {
+        const char *step_env = getenv("PWN4C_MOCK_OP_STEP_MS");
+        d->mock_op_step_ms = (step_env && step_env[0] != '\0') ? atoi(step_env) : 50;
+        if (d->mock_op_step_ms < 0) { d->mock_op_step_ms = 0; }
+    }
+
     util_log("mock", "mock mode active — no hardware ops");
+}
+
+/*
+ * mock_gap_ready — Rate-limit mock FSM steps. A zero gap advances every tick.
+ */
+static int mock_gap_ready(daemon_t *d, int64_t *last_ms)
+{
+    int64_t now = util_monotonic_ms();
+    int gap = d->mock_op_step_ms;
+
+    if (gap < 0) {
+        gap = 0;
+    }
+    if (gap > 0 && *last_ms != 0 && (now - *last_ms) < (int64_t)gap) {
+        return 0;
+    }
+    *last_ms = now;
+    return 1;
+}
+
+int mock_wifi_connect_step(daemon_t *d, int *mock_step, int64_t *last_ms,
+                           bool share, bool fail, mock_op_step_t *out)
+{
+    int step;
+
+    if (!d || !mock_step || !last_ms || !out) {
+        return 0;
+    }
+    if (!mock_gap_ready(d, last_ms)) {
+        return 0;
+    }
+    step = *mock_step + 1;
+    memset(out, 0, sizeof(*out));
+    out->error_code = "";
+    out->message = "";
+    out->state = "applying";
+
+    if (fail && step >= 2) {
+        out->state = "failed";
+        out->progress_pct = 50;
+        out->terminal = true;
+        out->ok = false;
+        out->error_code = "INTERFACE_ERROR";
+        out->message = "station profile was not applied";
+        *mock_step = step;
+        return 1;
+    }
+
+    switch (step) {
+    case 1:
+        out->state = "applying";
+        out->progress_pct = 25;
+        break;
+    case 2:
+        out->state = "bringing_up";
+        out->progress_pct = 50;
+        break;
+    case 3:
+        out->state = "waiting_dhcp";
+        out->progress_pct = 75;
+        break;
+    case 4:
+        if (share) {
+            out->state = "sharing";
+            out->progress_pct = 90;
+            break;
+        }
+        out->state = "connected";
+        out->progress_pct = 100;
+        out->terminal = true;
+        out->ok = true;
+        break;
+    default:
+        out->state = "connected";
+        out->progress_pct = 100;
+        out->terminal = true;
+        out->ok = true;
+        break;
+    }
+    *mock_step = step;
+    return 1;
 }
 
 /*

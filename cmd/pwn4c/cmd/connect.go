@@ -209,12 +209,27 @@ is up (or --timeout expires) and then prints the assigned IP.`,
 				fmt.Printf("[*] Station MAC: %s\n", mac)
 			}
 			fmt.Println("[*] Restarting the radio and applying the station profile (can take ~30s)...")
-			if err := client.WifiConnectWithMAC(context.Background(), ssid, password, connectBSSID,
-				connectEncryption, mac, share); err != nil {
+			attemptCtx, attemptCancel := context.WithTimeout(context.Background(), time.Duration(connectTimeout)*time.Second)
+			op, err := client.WifiConnectWithMAC(attemptCtx, ssid, password, connectBSSID,
+				connectEncryption, mac, share)
+			if err != nil {
+				attemptCancel()
 				fmt.Printf("[!] Connect failed: %v\n", err)
 				os.Exit(1)
 			}
-
+			fmt.Println("[*] Applying the station profile...")
+			err = client.WaitWifiConnect(attemptCtx, op.OpID, func(p drone.WifiConnectProgress) {
+				fmt.Printf("[*] %s (%d%%)\n", p.State, p.ProgressPct)
+			})
+			attemptCancel()
+			if err != nil {
+				fmt.Printf("[!] Connect failed: %v\n", err)
+				if attempt == attempts {
+					os.Exit(1)
+				}
+				fmt.Println("[*] Transient failure; restarting the station profile...")
+				continue
+			}
 			fmt.Println("[*] Association in progress (monitor mode is unavailable while joined)...")
 			ok, retryable := waitForWifiJoin(client, connectTimeout, share)
 			if ok {

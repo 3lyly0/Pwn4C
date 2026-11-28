@@ -25,6 +25,7 @@ type ControlClient struct {
 	// OnEvent, when set, receives unsolicited daemon events (e.g.
 	// BUFFER_OVERFLOW). When nil they are logged to stderr.
 	OnEvent func(AsyncEvent)
+	pending []AsyncEvent
 }
 
 // AsyncEvent is an unsolicited newline-delimited JSON event pushed by the
@@ -142,11 +143,7 @@ func (c *ControlClient) roundTrip(ctx context.Context, id string, payload []byte
 		if envelope.Event != "" {
 			var ev AsyncEvent
 			if err := json.Unmarshal(line, &ev); err == nil {
-				if c.OnEvent != nil {
-					c.OnEvent(ev)
-				} else {
-					fmt.Fprintf(os.Stderr, "[drone] event %s: %s\n", ev.Event, string(ev.Data))
-				}
+				c.noteEvent(ev)
 			}
 			continue
 		}
@@ -175,4 +172,130 @@ func (c *ControlClient) fail(ctx context.Context) {
 		c.conn = nil
 	}
 	_ = ctx
+}
+
+func (c *ControlClient) queueProgress(ev AsyncEvent) {
+	if ev.Event != "WIFI_CONNECT_PROGRESS" && ev.Event != "UPGRADE_PROGRESS" {
+		return
+	}
+	c.pending = append(c.pending, ev)
+	if len(c.pending) > 32 {
+		c.pending = append([]AsyncEvent(nil), c.pending[len(c.pending)-32:]...)
+	}
+}
+
+func (c *ControlClient) noteEvent(ev AsyncEvent) {
+	c.queueProgress(ev)
+	if c.OnEvent != nil {
+		c.OnEvent(ev)
+	} else if ev.Event != "WIFI_CONNECT_PROGRESS" && ev.Event != "UPGRADE_PROGRESS" {
+		fmt.Fprintf(os.Stderr, "[drone] event %s: %s\n", ev.Event, string(ev.Data))
+	}
+}
+
+// onData returns (finished, err). finished stops the wait. err nil means success.
+// The op id is checked inside onData. Events that arrive inside Do are queued;
+// this drains that queue first. onData for a queued event runs with mu held.
+func (c *ControlClient) waitTerminal(ctx context.Context, eventName string, onData func(json.RawMessage) (bool, error)) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.conn == nil {
+		return fmt.Errorf("control connection closed")
+	}
+	done, err := c.drainPending(eventName, onData)
+	if done || err != nil {
+		return err
+	}
+	conn := c.conn
+	stopDone := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(stopDone)
+		deadline := time.Unix(0, 1)
+		_ = conn.SetReadDeadline(deadline)
+		_ = conn.SetWriteDeadline(deadline)
+	})
+	defer func() {
+		stopped := stop()
+		if !stopped {
+			<-stopDone
+		}
+		_ = conn.SetReadDeadline(time.Time{})
+		_ = conn.SetWriteDeadline(time.Time{})
+	}()
+
+	for {
+		if err := ctx.Err(); err != nil {
+			c.fail(ctx)
+			return err
+		}
+		line, err := c.reader.ReadBytes('\n')
+		if err != nil {
+			if ctx.Err() != nil {
+				c.fail(ctx)
+				return ctx.Err()
+			}
+			return fmt.Errorf("read response: %w", err)
+		}
+		line = bytes.TrimSpace(line)
+		if len(line) == 0 {
+			continue
+		}
+		var envelope struct {
+			Event  string `json:"event"`
+			Status string `json:"status"`
+		}
+		if err := json.Unmarshal(line, &envelope); err != nil {
+			return fmt.Errorf("unmarshal response (%s): %w", string(line), err)
+		}
+		if envelope.Event != "" {
+			var ev AsyncEvent
+			if err := json.Unmarshal(line, &ev); err != nil {
+				continue
+			}
+			if c.OnEvent != nil {
+				c.OnEvent(ev)
+			}
+			if ev.Event != eventName {
+				c.queueProgress(ev)
+				continue
+			}
+			finished, herr := onData(ev.Data)
+			if finished || herr != nil {
+				return herr
+			}
+			continue
+		}
+		if envelope.Status == "" {
+			continue
+		}
+		/* A command reply during a wait is for some other reader. Keep the line
+		 * logic single-threaded: this client does not send during a wait, so a
+		 * status line here is stale and is skipped. */
+	}
+}
+
+func (c *ControlClient) drainPending(eventName string, onData func(json.RawMessage) (bool, error)) (bool, error) {
+	kept := make([]AsyncEvent, 0, len(c.pending))
+	var finished bool
+	var err error
+	for _, ev := range c.pending {
+		if ev.Event != eventName {
+			kept = append(kept, ev)
+			continue
+		}
+		done, herr := onData(ev.Data)
+		if herr != nil {
+			err = herr
+			finished = true
+			continue
+		}
+		if done {
+			finished = true
+		}
+	}
+	c.pending = kept
+	return finished, err
 }

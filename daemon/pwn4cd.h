@@ -264,6 +264,9 @@ typedef struct {
         uint8_t bssid[6];
     } rogue;
 
+    uint32_t     next_op_id;       /* 0 is never issued */
+    int          mock_op_step_ms;  /* mock only; 0 = every tick */
+
     /* Signal flags (set by signal handler, read in main loop) */
     volatile int sig_term;
     volatile int sig_hup;
@@ -512,11 +515,37 @@ int         hs_ready_count(void);
 const char *hs_report(int offset, bool reset, int *total_out);
 
 /* wifi_sta.c — managed station mode (WIFI_CONNECT / STATUS / DISCONNECT)   */
-int     wifi_sta_connect(daemon_t *d, const char *ssid, const char *psk,
-                         const char *bssid, const char *encryption,
-                         const char *mac, bool share);
+typedef struct {
+    char ssid[SCAN_SSID_MAX + 1];
+    char key[80];
+    char enc[32];
+    char bssid[32];
+    char mac[18];
+    char netdev[16];
+    bool open_net;
+    bool share;
+} sta_apply_t;
+
+/* 0 ok, -1 INVALID_PARAMS, -2 INTERFACE_ERROR. Message via wifi_sta_last_error. */
+int         wifi_sta_prepare(daemon_t *d, const char *ssid, const char *psk,
+                             const char *bssid, const char *encryption,
+                             const char *mac, bool share, sta_apply_t *out);
+const char *wifi_sta_last_error(void);
+/* UCI commit script only. No wifi up, no sleep, no ifup. 0 ok, -1 overflow. */
+int         wifi_sta_format_apply_cmd(const sta_apply_t *job, char *cmd, size_t n);
+
 int     wifi_sta_status(daemon_t *d, char *out_json, size_t out_sz);
 int     wifi_sta_disconnect(daemon_t *d);
+
+/* wifi/sta_fsm.c — non-blocking WIFI_CONNECT */
+int   sta_fsm_start(daemon_t *d, const char *id, const char *ssid, const char *psk,
+                    const char *bssid, const char *encryption, const char *mac,
+                    bool share);
+void  sta_fsm_tick(daemon_t *d);
+void  sta_fsm_abort(daemon_t *d, bool notify);
+bool  sta_fsm_busy(void);
+
+uint32_t op_alloc_id(daemon_t *d);
 
 /* rogue_ap.c — evil twin: hostapd on a dedicated __ap vif (START_ROGUE_AP) */
 /* Pure builders: the exact hostapd/dnsmasq text, covered by unit tests. */
@@ -535,5 +564,20 @@ const char *rogue_error(void);
 void    mock_run(daemon_t *d);
 void    mock_scan_json(char *out, size_t n);
 void    mock_sta_status_json(char *out, size_t n);
+
+typedef struct {
+    bool        terminal;
+    bool        ok;
+    bool        rebooting;
+    int         progress_pct;
+    int         bytes_done;
+    int         bytes_total;
+    const char *state;
+    const char *error_code;
+    const char *message;
+} mock_op_step_t;
+
+int mock_wifi_connect_step(daemon_t *d, int *mock_step, int64_t *last_ms,
+                           bool share, bool fail, mock_op_step_t *out);
 
 #endif /* PWN4CD_H */

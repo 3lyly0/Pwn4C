@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/3lyly0/Pwn4C/internal/drone"
 )
 
 func (s *shellState) doConnect() {
@@ -38,7 +40,16 @@ func (s *shellState) doConnect() {
 		fmt.Printf("[*] '%s' is not visible in the air — the drone will scan for it by name.\n", ssid)
 	}
 
-	if err := s.client.WifiConnect(context.Background(), ssid, password, "", "", true); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
+	defer cancel()
+	op, err := s.client.WifiConnect(ctx, ssid, password, "", "", true)
+	if err != nil {
+		fmt.Printf("[!] Connect failed: %v\n", err)
+		return
+	}
+	if err := s.client.WaitWifiConnect(ctx, op.OpID, func(p drone.WifiConnectProgress) {
+		fmt.Printf("[*] %s (%d%%)\n", p.State, p.ProgressPct)
+	}); err != nil {
 		fmt.Printf("[!] Connect failed: %v\n", err)
 		return
 	}

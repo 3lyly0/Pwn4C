@@ -317,122 +317,109 @@ static int sta_wpa_state_ubus(const char *netdev, char *state,
 
 /* ── Public API ───────────────────────────────────────────────────────────── */
 
-/*
- * wifi_sta_connect — Create/update the pwn4c_sta profile and bring it up.
- * psk == "" means an open network (encryption none).
- *
- * For PSK/PSK2 the passphrase is converted to the 64-hex PSK here. OpenWrt's
- * wpa_supplicant.sh emits a 64-char key as `psk=<hex>` verbatim, so the
- * passphrase never passes through the supplicant's config parser. This fixes
- * keys containing '#', '"', '$', '\' and also avoids the shell-quoting path
- * entirely for those characters.
- *
- * Returns 0 when the profile was applied (association/DHCP complete
- * asynchronously; poll WIFI_STATUS), -1 on configuration failure.
- *
- * `share` enables NAT for 192.168.4.0/24 behind the station link, so a host on
- * the drone's LAN ports reaches the internet. The image ships no firewall, so
- * without this the drone routes out but replies to forwarded packets are lost.
- */
-int wifi_sta_connect(daemon_t *d, const char *ssid, const char *psk,
-                     const char *bssid, const char *encryption,
-                     const char *mac, bool share)
+static const char *s_prep_err = "invalid station parameters";
+
+const char *wifi_sta_last_error(void)
 {
-    char cmd[STA_CMD_MAX];
-    char q_ssid[SCAN_SSID_MAX * 5 + 8];
-    char q_key[64 * 5 + 8];
-    char key[80];
-    char enc[32];
-    char sta_mac[18];
-    const char *netdev;
+    return s_prep_err;
+}
+
+int wifi_sta_prepare(daemon_t *d, const char *ssid, const char *psk,
+                     const char *bssid, const char *encryption,
+                     const char *mac, bool share, sta_apply_t *out)
+{
     size_t psk_len = 0;
-    bool open_net = false;
+    const char *netdev;
 
-    if (!ssid || ssid[0] == '\0' || strlen(ssid) > SCAN_SSID_MAX) { return -1; }
+    s_prep_err = "invalid station parameters";
+    if (!out) {
+        return -1;
+    }
+    memset(out, 0, sizeof(*out));
+    out->share = share;
 
-    /*
-     * The station netdev does not exist before `wifi up`; predict its name
-     * from the AP netdev so the wait/DHCP loops look at the right interface.
-     */
-    netdev = sta_netdev_predict(d);
+    if (!ssid || ssid[0] == '\0') {
+        s_prep_err = "Missing ssid parameter";
+        return -1;
+    }
+    if (strlen(ssid) > SCAN_SSID_MAX) {
+        s_prep_err = "ssid is too long";
+        return -1;
+    }
+    snprintf(out->ssid, sizeof(out->ssid), "%s", ssid);
 
-    /* Optional per-connection MAC, applied by netifd from the profile. */
-    sta_mac[0] = '\0';
     if (mac && mac[0] != '\0') {
         uint8_t parsed[6];
         if (util_parse_mac(mac, parsed) < 0) {
-            util_log("sta", "WIFI_CONNECT: malformed mac '%s'", mac);
+            s_prep_err = "malformed mac";
             return -1;
         }
-        util_mac_to_str(parsed, sta_mac, sizeof(sta_mac));
+        util_mac_to_str(parsed, out->mac, sizeof(out->mac));
+    }
+    if (bssid && bssid[0] != '\0') {
+        uint8_t parsed[6];
+        if (util_parse_mac(bssid, parsed) < 0) {
+            s_prep_err = "malformed bssid";
+            return -1;
+        }
+        util_mac_to_str(parsed, out->bssid, sizeof(out->bssid));
     }
 
     if (psk && psk[0] != '\0') {
         psk_len = strlen(psk);
-        /* Accept a pre-derived 64-hex PSK as well as an 8-63 char passphrase */
         if (psk_len != 64u && (psk_len < 8u || psk_len > 63u)) {
-            util_log("sta", "WIFI_CONNECT: PSK must be 8-63 chars (or a 64-hex PSK)");
+            s_prep_err = "PSK must be 8-63 characters or a 64-hex PSK";
             return -1;
         }
         if (psk_len == 64u && !sta_is_hex64(psk)) {
-            util_log("sta", "WIFI_CONNECT: 64-char PSK must be hexadecimal");
+            s_prep_err = "64-char PSK must be hexadecimal";
             return -1;
         }
     } else {
-        open_net = true;
+        out->open_net = true;
     }
 
-    /* Encryption selection: default WPA2-PSK, or none for open networks */
-    if (open_net) {
-        (void)snprintf(enc, sizeof(enc), "none");
+    if (out->open_net) {
+        snprintf(out->enc, sizeof(out->enc), "none");
     } else if (encryption && encryption[0] != '\0') {
         if (!sta_encryption_allowed(encryption)) {
-            util_log("sta", "WIFI_CONNECT: unsupported encryption '%s'", encryption);
+            s_prep_err = "unsupported encryption";
             return -1;
         }
-        (void)snprintf(enc, sizeof(enc), "%s", encryption);
+        snprintf(out->enc, sizeof(out->enc), "%s", encryption);
     } else {
-        (void)snprintf(enc, sizeof(enc), "psk2");
+        snprintf(out->enc, sizeof(out->enc), "psk2");
     }
 
-    if (bssid && bssid[0] != '\0') {
-        uint8_t mac[6];
-        if (util_parse_mac(bssid, mac) < 0) {
-            util_log("sta", "WIFI_CONNECT: malformed bssid '%s'", bssid);
-            return -1;
+    if (!out->open_net) {
+        if (psk_len == 64u
+            || strcmp(out->enc, "sae") == 0
+            || strcmp(out->enc, "sae-mixed") == 0) {
+            snprintf(out->key, sizeof(out->key), "%s", psk);
+        } else if (util_wpa_psk_hex(psk, ssid, out->key) < 0) {
+            s_prep_err = "failed to derive the WPA PSK";
+            return -2;
         }
     }
 
-    /* Build the key material. SAE needs the passphrase; PSK/PSK2 use hex. */
-    key[0] = '\0';
-    if (!open_net) {
-        if (psk_len == 64u) {
-            (void)snprintf(key, sizeof(key), "%s", psk);
-        } else if (strcmp(enc, "sae") == 0 || strcmp(enc, "sae-mixed") == 0) {
-            (void)snprintf(key, sizeof(key), "%s", psk);
-        } else {
-            if (util_wpa_psk_hex(psk, ssid, key) < 0) {
-                util_log("sta", "WIFI_CONNECT: failed to derive the WPA PSK");
-                return -1;
-            }
-            util_log("sta", "WIFI_CONNECT: derived 64-hex PSK from passphrase");
-        }
-    }
+    netdev = sta_netdev_predict(d);
+    snprintf(out->netdev, sizeof(out->netdev), "%s", netdev);
+    return 0;
+}
 
-    if (sh_single_quote(ssid, q_ssid, sizeof(q_ssid)) < 0) { return -1; }
-    if (key[0] != '\0' && sh_single_quote(key, q_key, sizeof(q_key)) < 0) {
+int wifi_sta_format_apply_cmd(const sta_apply_t *job, char *cmd, size_t n)
+{
+    char q_ssid[SCAN_SSID_MAX * 5 + 8];
+    char q_key[64 * 5 + 8];
+
+    if (!job || !cmd || n < 64) {
         return -1;
     }
-
-    /* Monitor mode and station mode are mutually exclusive on this radio */
-    if (d->state == STATE_MONITORING || d->state == STATE_INJECTING
-        || d->radio_mode == RADIO_MONITOR) {
-        util_log("sta", "WIFI_CONNECT: stopping active monitor session first");
-        ctrl_teardown_monitor(d);
-    }
-
     cmd[0] = '\0';
-    if (cmd_append(cmd, sizeof(cmd),
+    if (sh_single_quote(job->ssid, q_ssid, sizeof(q_ssid)) < 0) {
+        return -1;
+    }
+    if (cmd_append(cmd, n,
             "uci -q delete wireless.%s; "
             "uci set wireless.%s='wifi-iface'; "
             "uci set wireless.%s.device='radio0'; "
@@ -444,101 +431,42 @@ int wifi_sta_connect(daemon_t *d, const char *ssid, const char *psk,
             STA_IFACE, STA_IFACE, q_ssid) < 0) {
         return -1;
     }
-
-    if (!open_net) {
-        if (cmd_append(cmd, sizeof(cmd),
+    if (!job->open_net) {
+        if (sh_single_quote(job->key, q_key, sizeof(q_key)) < 0) {
+            return -1;
+        }
+        if (cmd_append(cmd, n,
                 "; uci set wireless.%s.encryption='%s'; "
                 "uci set wireless.%s.key=%s",
-                STA_IFACE, enc, STA_IFACE, q_key) < 0) {
+                STA_IFACE, job->enc, STA_IFACE, q_key) < 0) {
             return -1;
         }
     }
-
-    if (bssid && bssid[0] != '\0') {
-        if (cmd_append(cmd, sizeof(cmd),
-                "; uci set wireless.%s.bssid='%s'", STA_IFACE, bssid) < 0) {
+    if (job->bssid[0] != '\0') {
+        if (cmd_append(cmd, n,
+                "; uci set wireless.%s.bssid='%s'", STA_IFACE, job->bssid) < 0) {
             return -1;
         }
     }
-
-    if (sta_mac[0] != '\0') {
-        if (cmd_append(cmd, sizeof(cmd),
-                "; uci set wireless.%s.macaddr='%s'",
-                STA_IFACE, sta_mac) < 0) {
+    if (job->mac[0] != '\0') {
+        if (cmd_append(cmd, n,
+                "; uci set wireless.%s.macaddr='%s'", STA_IFACE, job->mac) < 0) {
             return -1;
         }
     }
-
-    /*
-     * Ordering matters:
-     *   1. commit the new profile/network config
-     *   2. stop any old DHCP client and the old supplicant instance. A full
-     *      wifi down/up restarts wpa_supplicant, which clears its in-memory
-     *      BSSID ignore list — otherwise a corrected password would not be
-     *      retried for up to 600 s after a WRONG_KEY failure.
-     *   3. wait for phy0-sta0 to exist before asking netifd to DHCP on it.
-     *      `ifup wan` used to run while the netdev did not exist yet, which
-     *      silently left wan without an address.
-     *   4. let netifd own DHCP on wan. If the first ifup loses the race with
-     *      netdev creation, restart the logical interface once. (A bare
-     *      `udhcpc` fallback is deliberately avoided: OpenWrt's default
-     *      udhcpc script path is not installed, and the netifd script needs
-     *      INTERFACE=wan plus ubus to apply the lease.)
-     */
-    if (cmd_append(cmd, sizeof(cmd),
+    if (cmd_append(cmd, n,
             "; uci set network.wan.device='%s'; "
             "uci set network.wan.proto='dhcp'; "
             "uci set network.wan.auto='1'; "
             "uci set wireless.radio0.disabled='0'; "
             "uci set wireless.default_radio0.disabled='1'; "
             "uci commit wireless && uci commit network || exit 1; "
-            "sysctl -q -w net.ipv4.ip_forward=1 2>/dev/null; "
-            "ifdown wan 2>/dev/null; "
-            "wifi down 2>/dev/null; sleep 1; "
-            "wifi up 2>/dev/null; "
-            "i=0; while [ ! -e /sys/class/net/%s ] && [ \"$i\" -lt 20 ]; do "
-            "sleep 1; i=$((i+1)); done; "
-            "ifup wan 2>/dev/null; "
-            "i=0; while [ \"$i\" -lt 20 ] && "
-            "! ip -4 addr show dev %s 2>/dev/null | grep -q 'inet '; do "
-            "sleep 1; i=$((i+1)); done; "
-            "if ! ip -4 addr show dev %s 2>/dev/null | grep -q 'inet '; then "
-            "ifdown wan 2>/dev/null; sleep 1; ifup wan 2>/dev/null; fi; "
-            "true",
-            netdev, netdev, netdev, netdev) < 0) {
+            "sysctl -q -w net.ipv4.ip_forward=1",
+            job->netdev) < 0) {
         return -1;
     }
-
-    /* Quiet: the command embeds the Wi-Fi key and logread is readable. */
-    if (util_run_cmd_timeout_quiet(cmd, STA_CONNECT_TIMEOUT_SECS) != 0) {
-        util_log("sta", "WIFI_CONNECT: failed to apply the station profile");
-        return -1;
-    }
-
-    d->radio_mode = RADIO_NORMAL;
-    util_log("sta", "WIFI_CONNECT: station profile active (ssid=%s, enc=%s, key=%s)",
-             ssid, enc, open_net ? "open" :
-             (strcmp(enc, "sae") == 0 || strcmp(enc, "sae-mixed") == 0)
-                 ? "passphrase" : "64-hex");
-
-    /*
-     * Apply sharing after the profile is written. The nft rule matches the
-     * station interface by name and is resolved per packet, so it does not
-     * need phy0-sta0 to exist yet. A failure here must not fail the join: the
-     * drone still has upstream connectivity, only the LAN stops routing out.
-     */
-    if (share) {
-        char sharecmd[160];
-
-        (void)snprintf(sharecmd, sizeof(sharecmd), SHARE_CMD " on %s", netdev);
-        if (util_run_cmd_timeout(sharecmd, 10) != 0) {
-            util_log("sta", "WIFI_CONNECT: sharing failed (nft missing or no netfilter)");
-        }
-    }
-
     return 0;
 }
-
 /*
  * wifi_sta_status — Probe the current station link.
  *

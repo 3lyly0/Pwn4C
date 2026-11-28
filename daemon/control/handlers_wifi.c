@@ -50,40 +50,22 @@ void cmd_wifi_connect(daemon_t *d, const char *id, const char *params)
     char bssid[32];
     char enc[32];
     char macstr[18];
-    char esc_ssid[SCAN_SSID_MAX * 2 + 2];
-    char data[192];
     bool share = true;
 
-    if (d->mock_mode) {
-        send_ok(d, id, "{\"connecting\":true,\"mock\":true}");
-        return;
-    }
-
-    if (json_get_str(params, "ssid", ssid, sizeof(ssid)) < 0
-        || ssid[0] == '\0') {
-        send_error(d, id, "INVALID_PARAMS", "Missing ssid parameter");
-        return;
-    }
+    ssid[0] = '\0';
+    psk[0] = '\0';
+    bssid[0] = '\0';
+    enc[0] = '\0';
+    macstr[0] = '\0';
+    (void)json_get_str(params, "ssid", ssid, sizeof(ssid));
     (void)json_get_str(params, "psk", psk, sizeof(psk));
     (void)json_get_str(params, "bssid", bssid, sizeof(bssid));
     (void)json_get_str(params, "encryption", enc, sizeof(enc));
     (void)json_get_str(params, "mac", macstr, sizeof(macstr));
-    /* Absent means "share" (the CLI default); the wire value is a boolean. */
     if (json_get_bool(params, "share", &share) < 0) {
         share = true;
     }
-
-    if (wifi_sta_connect(d, ssid, psk, bssid, enc, macstr, share) < 0) {
-        send_error(d, id, "INTERFACE_ERROR",
-                   "Failed to configure the station profile (see logread)");
-        return;
-    }
-
-    util_json_escape(ssid, esc_ssid, sizeof(esc_ssid));
-    (void)snprintf(data, sizeof(data),
-        "{\"connecting\":true,\"ssid\":\"%s\",\"share\":%s}",
-        esc_ssid, share ? "true" : "false");
-    send_ok(d, id, data);
+    (void)sta_fsm_start(d, id, ssid, psk, bssid, enc, macstr, share);
 }
 
 void cmd_wifi_status(daemon_t *d, const char *id)
@@ -102,6 +84,9 @@ void cmd_wifi_status(daemon_t *d, const char *id)
 
 void cmd_wifi_disconnect(daemon_t *d, const char *id)
 {
+    if (sta_fsm_busy()) {
+        sta_fsm_abort(d, true);
+    }
     if (d->mock_mode) {
         send_ok(d, id, "{\"connected\":false,\"mock\":true}");
         return;
@@ -116,8 +101,4 @@ void cmd_wifi_disconnect(daemon_t *d, const char *id)
 }
 
 /* ── OTA firmware upgrade (UPGRADE) ───────────────────────────────────────── */
-
-#define UPGRADE_TMP_PATH    "/tmp/pwn4c-upgrade.bin"
-#define UPGRADE_MIN_BYTES   (512u * 1024u)
-#define UPGRADE_MAX_BYTES   (8u * 1024u * 1024u)
 
