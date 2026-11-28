@@ -26,6 +26,12 @@
 /*
  * iface_type — nl80211 mode string ("AP", "managed", "monitor", ...) for a
  * netdev, or -1 when the interface is gone / iw is unavailable.
+ *
+ * NOTE: This function uses util_run_cmd_capture with a shell redirect
+ * (2>/dev/null).  It is called only during radio_detect_ifaces, which runs
+ * once at startup and once per monitor enter/exit (cold path).  Phase 4
+ * allows shell spawns on cold paths; Phase 5+ may replace this with sysfs
+ * reads or a util_run_exec_capture variant.
  */
 static int iface_type(const char *ifname, char *type, size_t typesz)
 {
@@ -190,6 +196,11 @@ int radio_get_channel(daemon_t *d, int *channel)
 
     if (!channel) { return -1; }
     *channel = 0;
+    /* Use util_run_cmd_capture for now; the shell redirect 2>/dev/null
+     * suppresses errors when the interface is down.  A full argv replacement
+     * requires a capture variant that accepts argv[] instead of a shell
+     * command string.  For Phase 4, we accept this one shell invocation on
+     * the GET_STATUS cold path (channel is cached, so this is rarely called). */
     (void)snprintf(cmd, sizeof(cmd), "iw dev %s info 2>/dev/null",
                    d->wlan_iface);
     if (util_run_cmd_capture(cmd, out, sizeof(out), IW_TIMEOUT_SECS) != 0) {
@@ -213,6 +224,11 @@ int radio_get_txpower(daemon_t *d, int *dbm)
 
     if (!dbm) { return -1; }
     *dbm = 0;
+    /* Same as radio_get_channel: util_run_cmd_capture with shell redirect
+     * 2>/dev/null for now.  A full argv replacement requires a capture variant
+     * that accepts argv[] instead of a shell command string.  For Phase 4, we
+     * accept this one shell invocation on the GET_STATUS cold path (TX power
+     * is cached, so this is rarely called). */
     (void)snprintf(cmd, sizeof(cmd), "iw dev %s info 2>/dev/null",
                    d->wlan_iface);
     if (util_run_cmd_capture(cmd, out, sizeof(out), IW_TIMEOUT_SECS) != 0) {
