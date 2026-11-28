@@ -9,6 +9,7 @@ import (
 
 	protocolv1 "github.com/3lyly0/Pwn4C/internal/protocol/v1"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 func i32(v int32) *int32   { return &v }
@@ -220,3 +221,48 @@ var schemaCommands = []struct {
 // Keep proto imported for the pointer assertion's documentation; MarshalParams
 // returns the object protojson produced.
 var _ proto.Message = (*protocolv1.Request)(nil)
+
+func TestProgressEventSchema(t *testing.T) {
+	wifi := (&protocolv1.WifiConnectProgress{}).ProtoReflect().Descriptor()
+	for _, name := range []protoreflect.Name{
+		"error_code", "message", "mock", "ok", "op_id",
+		"progress_pct", "share", "ssid", "state", "terminal",
+	} {
+		if wifi.Fields().ByName(name) == nil {
+			t.Fatalf("WifiConnectProgress missing %s", name)
+		}
+	}
+	up := (&protocolv1.UpgradeProgress{}).ProtoReflect().Descriptor()
+	for _, name := range []protoreflect.Name{
+		"bytes_done", "bytes_total", "error_code", "message", "mock", "ok",
+		"op_id", "progress_pct", "rebooting", "state", "terminal",
+	} {
+		if up.Fields().ByName(name) == nil {
+			t.Fatalf("UpgradeProgress missing %s", name)
+		}
+	}
+	data := (&protocolv1.Event{}).ProtoReflect().Descriptor().Oneofs().ByName("data")
+	if data == nil || data.Fields().ByName("wifi_connect_progress") == nil || data.Fields().ByName("upgrade_progress") == nil {
+		t.Fatal("Event data oneof missing progress arms")
+	}
+	if data.Fields().ByName("wifi_connect_progress").Number() != 11 {
+		t.Fatal("wifi_connect_progress field number")
+	}
+	if data.Fields().ByName("upgrade_progress").Number() != 12 {
+		t.Fatal("upgrade_progress field number")
+	}
+	conn := (&protocolv1.WifiConnectData{}).ProtoReflect().Descriptor()
+	if conn.Fields().ByName("connecting").Number() != 1 {
+		t.Fatal("WifiConnectData.connecting was renumbered")
+	}
+	if conn.Fields().ByName("accepted").Number() != 5 || conn.Fields().ByName("op_id").Number() != 6 || conn.Fields().ByName("op").Number() != 7 {
+		t.Fatal("WifiConnectData accepted fields")
+	}
+	ug := (&protocolv1.UpgradeData{}).ProtoReflect().Descriptor()
+	if ug.Fields().ByName("message").Number() != 1 || ug.Fields().ByName("rebooting").Number() != 2 {
+		t.Fatal("UpgradeData existing fields were renumbered")
+	}
+	if ug.Fields().ByName("accepted").Number() != 3 || ug.Fields().ByName("op").Number() != 5 || ug.Fields().ByName("mock").Number() != 6 {
+		t.Fatal("UpgradeData accepted fields")
+	}
+}

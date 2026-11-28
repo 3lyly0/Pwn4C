@@ -3700,13 +3700,17 @@ func (x *WifiScanData) GetNetworks() []*WirelessNetwork {
 	return nil
 }
 
-// Hardware: connecting, ssid, share. Mock: connecting, mock.
+// Immediate WIFI_CONNECT reply. Association is not finished.
+// Hardware omits mock. The terminal result arrives as WIFI_CONNECT_PROGRESS.
 type WifiConnectData struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Connecting    bool                   `protobuf:"varint,1,opt,name=connecting,proto3" json:"connecting,omitempty"`
 	Mock          bool                   `protobuf:"varint,2,opt,name=mock,proto3" json:"mock,omitempty"`
 	Share         bool                   `protobuf:"varint,3,opt,name=share,proto3" json:"share,omitempty"`
 	Ssid          string                 `protobuf:"bytes,4,opt,name=ssid,proto3" json:"ssid,omitempty"`
+	Accepted      bool                   `protobuf:"varint,5,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	OpId          int32                  `protobuf:"varint,6,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
+	Op            string                 `protobuf:"bytes,7,opt,name=op,proto3" json:"op,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3765,6 +3769,27 @@ func (x *WifiConnectData) GetShare() bool {
 func (x *WifiConnectData) GetSsid() string {
 	if x != nil {
 		return x.Ssid
+	}
+	return ""
+}
+
+func (x *WifiConnectData) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
+func (x *WifiConnectData) GetOpId() int32 {
+	if x != nil {
+		return x.OpId
+	}
+	return 0
+}
+
+func (x *WifiConnectData) GetOp() string {
+	if x != nil {
+		return x.Op
 	}
 	return ""
 }
@@ -3970,10 +3995,16 @@ func (x *WifiDisconnectData) GetMock() bool {
 	return false
 }
 
+// Immediate UPGRADE reply. rebooting is false here.
+// The terminal UPGRADE_PROGRESS carries rebooting:true after verify.
 type UpgradeData struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Message       string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
 	Rebooting     bool                   `protobuf:"varint,2,opt,name=rebooting,proto3" json:"rebooting,omitempty"`
+	Accepted      bool                   `protobuf:"varint,3,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	OpId          int32                  `protobuf:"varint,4,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
+	Op            string                 `protobuf:"bytes,5,opt,name=op,proto3" json:"op,omitempty"`
+	Mock          bool                   `protobuf:"varint,6,opt,name=mock,proto3" json:"mock,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4022,12 +4053,284 @@ func (x *UpgradeData) GetRebooting() bool {
 	return false
 }
 
+func (x *UpgradeData) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
+func (x *UpgradeData) GetOpId() int32 {
+	if x != nil {
+		return x.OpId
+	}
+	return 0
+}
+
+func (x *UpgradeData) GetOp() string {
+	if x != nil {
+		return x.Op
+	}
+	return ""
+}
+
+func (x *UpgradeData) GetMock() bool {
+	if x != nil {
+		return x.Mock
+	}
+	return false
+}
+
+// Daemon-emitted WIFI_CONNECT_PROGRESS data object. Field numbers are
+// alphabetical so a future protojson encoding matches encoding/json key order.
+type WifiConnectProgress struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ErrorCode     string                 `protobuf:"bytes,1,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	Mock          bool                   `protobuf:"varint,3,opt,name=mock,proto3" json:"mock,omitempty"`
+	Ok            bool                   `protobuf:"varint,4,opt,name=ok,proto3" json:"ok,omitempty"`
+	OpId          int32                  `protobuf:"varint,5,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
+	ProgressPct   int32                  `protobuf:"varint,6,opt,name=progress_pct,json=progressPct,proto3" json:"progress_pct,omitempty"`
+	Share         bool                   `protobuf:"varint,7,opt,name=share,proto3" json:"share,omitempty"`
+	Ssid          string                 `protobuf:"bytes,8,opt,name=ssid,proto3" json:"ssid,omitempty"`
+	State         string                 `protobuf:"bytes,9,opt,name=state,proto3" json:"state,omitempty"`
+	Terminal      bool                   `protobuf:"varint,10,opt,name=terminal,proto3" json:"terminal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WifiConnectProgress) Reset() {
+	*x = WifiConnectProgress{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WifiConnectProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WifiConnectProgress) ProtoMessage() {}
+
+func (x *WifiConnectProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WifiConnectProgress.ProtoReflect.Descriptor instead.
+func (*WifiConnectProgress) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *WifiConnectProgress) GetErrorCode() string {
+	if x != nil {
+		return x.ErrorCode
+	}
+	return ""
+}
+
+func (x *WifiConnectProgress) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *WifiConnectProgress) GetMock() bool {
+	if x != nil {
+		return x.Mock
+	}
+	return false
+}
+
+func (x *WifiConnectProgress) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+func (x *WifiConnectProgress) GetOpId() int32 {
+	if x != nil {
+		return x.OpId
+	}
+	return 0
+}
+
+func (x *WifiConnectProgress) GetProgressPct() int32 {
+	if x != nil {
+		return x.ProgressPct
+	}
+	return 0
+}
+
+func (x *WifiConnectProgress) GetShare() bool {
+	if x != nil {
+		return x.Share
+	}
+	return false
+}
+
+func (x *WifiConnectProgress) GetSsid() string {
+	if x != nil {
+		return x.Ssid
+	}
+	return ""
+}
+
+func (x *WifiConnectProgress) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *WifiConnectProgress) GetTerminal() bool {
+	if x != nil {
+		return x.Terminal
+	}
+	return false
+}
+
+type UpgradeProgress struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BytesDone     int32                  `protobuf:"varint,1,opt,name=bytes_done,json=bytesDone,proto3" json:"bytes_done,omitempty"`
+	BytesTotal    int32                  `protobuf:"varint,2,opt,name=bytes_total,json=bytesTotal,proto3" json:"bytes_total,omitempty"`
+	ErrorCode     string                 `protobuf:"bytes,3,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	Message       string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	Mock          bool                   `protobuf:"varint,5,opt,name=mock,proto3" json:"mock,omitempty"`
+	Ok            bool                   `protobuf:"varint,6,opt,name=ok,proto3" json:"ok,omitempty"`
+	OpId          int32                  `protobuf:"varint,7,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
+	ProgressPct   int32                  `protobuf:"varint,8,opt,name=progress_pct,json=progressPct,proto3" json:"progress_pct,omitempty"`
+	Rebooting     bool                   `protobuf:"varint,9,opt,name=rebooting,proto3" json:"rebooting,omitempty"`
+	State         string                 `protobuf:"bytes,10,opt,name=state,proto3" json:"state,omitempty"`
+	Terminal      bool                   `protobuf:"varint,11,opt,name=terminal,proto3" json:"terminal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpgradeProgress) Reset() {
+	*x = UpgradeProgress{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpgradeProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpgradeProgress) ProtoMessage() {}
+
+func (x *UpgradeProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpgradeProgress.ProtoReflect.Descriptor instead.
+func (*UpgradeProgress) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *UpgradeProgress) GetBytesDone() int32 {
+	if x != nil {
+		return x.BytesDone
+	}
+	return 0
+}
+
+func (x *UpgradeProgress) GetBytesTotal() int32 {
+	if x != nil {
+		return x.BytesTotal
+	}
+	return 0
+}
+
+func (x *UpgradeProgress) GetErrorCode() string {
+	if x != nil {
+		return x.ErrorCode
+	}
+	return ""
+}
+
+func (x *UpgradeProgress) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *UpgradeProgress) GetMock() bool {
+	if x != nil {
+		return x.Mock
+	}
+	return false
+}
+
+func (x *UpgradeProgress) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+func (x *UpgradeProgress) GetOpId() int32 {
+	if x != nil {
+		return x.OpId
+	}
+	return 0
+}
+
+func (x *UpgradeProgress) GetProgressPct() int32 {
+	if x != nil {
+		return x.ProgressPct
+	}
+	return 0
+}
+
+func (x *UpgradeProgress) GetRebooting() bool {
+	if x != nil {
+		return x.Rebooting
+	}
+	return false
+}
+
+func (x *UpgradeProgress) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *UpgradeProgress) GetTerminal() bool {
+	if x != nil {
+		return x.Terminal
+	}
+	return false
+}
+
 type Event struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Event string                 `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
 	// Types that are valid to be assigned to Data:
 	//
 	//	*Event_BufferOverflow
+	//	*Event_WifiConnectProgress
+	//	*Event_UpgradeProgress
 	Data          isEvent_Data `protobuf_oneof:"data"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4035,7 +4338,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[55]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4047,7 +4350,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[55]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4060,7 +4363,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{55}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *Event) GetEvent() string {
@@ -4086,6 +4389,24 @@ func (x *Event) GetBufferOverflow() *BufferOverflowData {
 	return nil
 }
 
+func (x *Event) GetWifiConnectProgress() *WifiConnectProgress {
+	if x != nil {
+		if x, ok := x.Data.(*Event_WifiConnectProgress); ok {
+			return x.WifiConnectProgress
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetUpgradeProgress() *UpgradeProgress {
+	if x != nil {
+		if x, ok := x.Data.(*Event_UpgradeProgress); ok {
+			return x.UpgradeProgress
+		}
+	}
+	return nil
+}
+
 type isEvent_Data interface {
 	isEvent_Data()
 }
@@ -4094,7 +4415,19 @@ type Event_BufferOverflow struct {
 	BufferOverflow *BufferOverflowData `protobuf:"bytes,10,opt,name=buffer_overflow,json=bufferOverflow,proto3,oneof"`
 }
 
+type Event_WifiConnectProgress struct {
+	WifiConnectProgress *WifiConnectProgress `protobuf:"bytes,11,opt,name=wifi_connect_progress,json=wifiConnectProgress,proto3,oneof"`
+}
+
+type Event_UpgradeProgress struct {
+	UpgradeProgress *UpgradeProgress `protobuf:"bytes,12,opt,name=upgrade_progress,json=upgradeProgress,proto3,oneof"`
+}
+
 func (*Event_BufferOverflow) isEvent_Data() {}
+
+func (*Event_WifiConnectProgress) isEvent_Data() {}
+
+func (*Event_UpgradeProgress) isEvent_Data() {}
 
 type BufferOverflowData struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -4107,7 +4440,7 @@ type BufferOverflowData struct {
 
 func (x *BufferOverflowData) Reset() {
 	*x = BufferOverflowData{}
-	mi := &file_pwn4c_v1_control_proto_msgTypes[56]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4119,7 +4452,7 @@ func (x *BufferOverflowData) String() string {
 func (*BufferOverflowData) ProtoMessage() {}
 
 func (x *BufferOverflowData) ProtoReflect() protoreflect.Message {
-	mi := &file_pwn4c_v1_control_proto_msgTypes[56]
+	mi := &file_pwn4c_v1_control_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4132,7 +4465,7 @@ func (x *BufferOverflowData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BufferOverflowData.ProtoReflect.Descriptor instead.
 func (*BufferOverflowData) Descriptor() ([]byte, []int) {
-	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{56}
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *BufferOverflowData) GetBufferSizeBytes() uint32 {
@@ -4501,14 +4834,17 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\fWifiScanData\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x19\n" +
 	"\bdwell_ms\x18\x02 \x01(\x05R\adwellMs\x125\n" +
-	"\bnetworks\x18\x03 \x03(\v2\x19.pwn4c.v1.WirelessNetworkR\bnetworks\"o\n" +
+	"\bnetworks\x18\x03 \x03(\v2\x19.pwn4c.v1.WirelessNetworkR\bnetworks\"\xb0\x01\n" +
 	"\x0fWifiConnectData\x12\x1e\n" +
 	"\n" +
 	"connecting\x18\x01 \x01(\bR\n" +
 	"connecting\x12\x12\n" +
 	"\x04mock\x18\x02 \x01(\bR\x04mock\x12\x14\n" +
 	"\x05share\x18\x03 \x01(\bR\x05share\x12\x12\n" +
-	"\x04ssid\x18\x04 \x01(\tR\x04ssid\"\xd2\x02\n" +
+	"\x04ssid\x18\x04 \x01(\tR\x04ssid\x12\x1a\n" +
+	"\baccepted\x18\x05 \x01(\bR\baccepted\x12\x13\n" +
+	"\x05op_id\x18\x06 \x01(\x05R\x04opId\x12\x0e\n" +
+	"\x02op\x18\a \x01(\tR\x02op\"\xd2\x02\n" +
 	"\x0eWifiStatusData\x12\x1e\n" +
 	"\n" +
 	"associated\x18\x01 \x01(\bR\n" +
@@ -4529,14 +4865,49 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\x12WifiDisconnectData\x12\x1c\n" +
 	"\tconnected\x18\x01 \x01(\bR\tconnected\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\tR\x04mode\x12\x12\n" +
-	"\x04mock\x18\x03 \x01(\bR\x04mock\"E\n" +
+	"\x04mock\x18\x03 \x01(\bR\x04mock\"\x9a\x01\n" +
 	"\vUpgradeData\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1c\n" +
-	"\trebooting\x18\x02 \x01(\bR\trebooting\"n\n" +
+	"\trebooting\x18\x02 \x01(\bR\trebooting\x12\x1a\n" +
+	"\baccepted\x18\x03 \x01(\bR\baccepted\x12\x13\n" +
+	"\x05op_id\x18\x04 \x01(\x05R\x04opId\x12\x0e\n" +
+	"\x02op\x18\x05 \x01(\tR\x02op\x12\x12\n" +
+	"\x04mock\x18\x06 \x01(\bR\x04mock\"\x86\x02\n" +
+	"\x13WifiConnectProgress\x12\x1d\n" +
+	"\n" +
+	"error_code\x18\x01 \x01(\tR\terrorCode\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
+	"\x04mock\x18\x03 \x01(\bR\x04mock\x12\x0e\n" +
+	"\x02ok\x18\x04 \x01(\bR\x02ok\x12\x13\n" +
+	"\x05op_id\x18\x05 \x01(\x05R\x04opId\x12!\n" +
+	"\fprogress_pct\x18\x06 \x01(\x05R\vprogressPct\x12\x14\n" +
+	"\x05share\x18\a \x01(\bR\x05share\x12\x12\n" +
+	"\x04ssid\x18\b \x01(\tR\x04ssid\x12\x14\n" +
+	"\x05state\x18\t \x01(\tR\x05state\x12\x1a\n" +
+	"\bterminal\x18\n" +
+	" \x01(\bR\bterminal\"\xb6\x02\n" +
+	"\x0fUpgradeProgress\x12\x1d\n" +
+	"\n" +
+	"bytes_done\x18\x01 \x01(\x05R\tbytesDone\x12\x1f\n" +
+	"\vbytes_total\x18\x02 \x01(\x05R\n" +
+	"bytesTotal\x12\x1d\n" +
+	"\n" +
+	"error_code\x18\x03 \x01(\tR\terrorCode\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\x12\x12\n" +
+	"\x04mock\x18\x05 \x01(\bR\x04mock\x12\x0e\n" +
+	"\x02ok\x18\x06 \x01(\bR\x02ok\x12\x13\n" +
+	"\x05op_id\x18\a \x01(\x05R\x04opId\x12!\n" +
+	"\fprogress_pct\x18\b \x01(\x05R\vprogressPct\x12\x1c\n" +
+	"\trebooting\x18\t \x01(\bR\trebooting\x12\x14\n" +
+	"\x05state\x18\n" +
+	" \x01(\tR\x05state\x12\x1a\n" +
+	"\bterminal\x18\v \x01(\bR\bterminal\"\x8b\x02\n" +
 	"\x05Event\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12G\n" +
 	"\x0fbuffer_overflow\x18\n" +
-	" \x01(\v2\x1c.pwn4c.v1.BufferOverflowDataH\x00R\x0ebufferOverflowB\x06\n" +
+	" \x01(\v2\x1c.pwn4c.v1.BufferOverflowDataH\x00R\x0ebufferOverflow\x12S\n" +
+	"\x15wifi_connect_progress\x18\v \x01(\v2\x1d.pwn4c.v1.WifiConnectProgressH\x00R\x13wifiConnectProgress\x12F\n" +
+	"\x10upgrade_progress\x18\f \x01(\v2\x19.pwn4c.v1.UpgradeProgressH\x00R\x0fupgradeProgressB\x06\n" +
 	"\x04data\"\x81\x01\n" +
 	"\x12BufferOverflowData\x12*\n" +
 	"\x11buffer_size_bytes\x18\x01 \x01(\rR\x0fbufferSizeBytes\x12\x18\n" +
@@ -4555,7 +4926,7 @@ func file_pwn4c_v1_control_proto_rawDescGZIP() []byte {
 	return file_pwn4c_v1_control_proto_rawDescData
 }
 
-var file_pwn4c_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_pwn4c_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
 var file_pwn4c_v1_control_proto_goTypes = []any{
 	(*Request)(nil),              // 0: pwn4c.v1.Request
 	(*Error)(nil),                // 1: pwn4c.v1.Error
@@ -4612,8 +4983,10 @@ var file_pwn4c_v1_control_proto_goTypes = []any{
 	(*WifiStatusData)(nil),       // 52: pwn4c.v1.WifiStatusData
 	(*WifiDisconnectData)(nil),   // 53: pwn4c.v1.WifiDisconnectData
 	(*UpgradeData)(nil),          // 54: pwn4c.v1.UpgradeData
-	(*Event)(nil),                // 55: pwn4c.v1.Event
-	(*BufferOverflowData)(nil),   // 56: pwn4c.v1.BufferOverflowData
+	(*WifiConnectProgress)(nil),  // 55: pwn4c.v1.WifiConnectProgress
+	(*UpgradeProgress)(nil),      // 56: pwn4c.v1.UpgradeProgress
+	(*Event)(nil),                // 57: pwn4c.v1.Event
+	(*BufferOverflowData)(nil),   // 58: pwn4c.v1.BufferOverflowData
 }
 var file_pwn4c_v1_control_proto_depIdxs = []int32{
 	2,  // 0: pwn4c.v1.Request.get_challenge:type_name -> pwn4c.v1.GetChallengeParams
@@ -4646,12 +5019,14 @@ var file_pwn4c_v1_control_proto_depIdxs = []int32{
 	44, // 27: pwn4c.v1.HandshakesData.handshakes:type_name -> pwn4c.v1.Handshake
 	46, // 28: pwn4c.v1.ClientsData.clients:type_name -> pwn4c.v1.Client
 	49, // 29: pwn4c.v1.WifiScanData.networks:type_name -> pwn4c.v1.WirelessNetwork
-	56, // 30: pwn4c.v1.Event.buffer_overflow:type_name -> pwn4c.v1.BufferOverflowData
-	31, // [31:31] is the sub-list for method output_type
-	31, // [31:31] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	58, // 30: pwn4c.v1.Event.buffer_overflow:type_name -> pwn4c.v1.BufferOverflowData
+	55, // 31: pwn4c.v1.Event.wifi_connect_progress:type_name -> pwn4c.v1.WifiConnectProgress
+	56, // 32: pwn4c.v1.Event.upgrade_progress:type_name -> pwn4c.v1.UpgradeProgress
+	33, // [33:33] is the sub-list for method output_type
+	33, // [33:33] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_pwn4c_v1_control_proto_init() }
@@ -4701,8 +5076,10 @@ func file_pwn4c_v1_control_proto_init() {
 	file_pwn4c_v1_control_proto_msgTypes[23].OneofWrappers = []any{}
 	file_pwn4c_v1_control_proto_msgTypes[26].OneofWrappers = []any{}
 	file_pwn4c_v1_control_proto_msgTypes[29].OneofWrappers = []any{}
-	file_pwn4c_v1_control_proto_msgTypes[55].OneofWrappers = []any{
+	file_pwn4c_v1_control_proto_msgTypes[57].OneofWrappers = []any{
 		(*Event_BufferOverflow)(nil),
+		(*Event_WifiConnectProgress)(nil),
+		(*Event_UpgradeProgress)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -4710,7 +5087,7 @@ func file_pwn4c_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pwn4c_v1_control_proto_rawDesc), len(file_pwn4c_v1_control_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   57,
+			NumMessages:   59,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

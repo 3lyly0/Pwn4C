@@ -17,6 +17,10 @@ option go_package = "github.com/3lyly0/Pwn4C/internal/protocol/v1;protocolv1";
 // Response messages describe the daemon's "data" object. The live client still
 // decodes that object with encoding/json into the structs in internal/drone.
 // PROTO_VERSION stays 1. UDP :5555 is not in this file.
+//
+// WIFI_CONNECT_PROGRESS and UPGRADE_PROGRESS are snprintf'd by the daemon
+// as {"id":null,"event","data"} lines, same as BUFFER_OVERFLOW. Do not
+// protojson-marshal Event. PROTO_VERSION stays 1.
 
 message Request {
   oneof params {
@@ -327,12 +331,16 @@ message WifiScanData {
   int32 dwell_ms = 2;
   repeated WirelessNetwork networks = 3;
 }
-// Hardware: connecting, ssid, share. Mock: connecting, mock.
+// Immediate WIFI_CONNECT reply. Association is not finished.
+// Hardware omits mock. The terminal result arrives as WIFI_CONNECT_PROGRESS.
 message WifiConnectData {
   bool connecting = 1;
   bool mock = 2;
   bool share = 3;
   string ssid = 4;
+  bool accepted = 5;
+  int32 op_id = 6;
+  string op = 7;
 }
 message WifiStatusData {
   bool associated = 1;
@@ -355,15 +363,52 @@ message WifiDisconnectData {
   string mode = 2;
   bool mock = 3;
 }
+// Immediate UPGRADE reply. rebooting is false here.
+// The terminal UPGRADE_PROGRESS carries rebooting:true after verify.
 message UpgradeData {
   string message = 1;
   bool rebooting = 2;
+  bool accepted = 3;
+  int32 op_id = 4;
+  string op = 5;
+  bool mock = 6;
+}
+
+// Daemon-emitted WIFI_CONNECT_PROGRESS data object. Field numbers are
+// alphabetical so a future protojson encoding matches encoding/json key order.
+message WifiConnectProgress {
+  string error_code = 1;
+  string message = 2;
+  bool mock = 3;
+  bool ok = 4;
+  int32 op_id = 5;
+  int32 progress_pct = 6;
+  bool share = 7;
+  string ssid = 8;
+  string state = 9;
+  bool terminal = 10;
+}
+
+message UpgradeProgress {
+  int32 bytes_done = 1;
+  int32 bytes_total = 2;
+  string error_code = 3;
+  string message = 4;
+  bool mock = 5;
+  bool ok = 6;
+  int32 op_id = 7;
+  int32 progress_pct = 8;
+  bool rebooting = 9;
+  string state = 10;
+  bool terminal = 11;
 }
 
 message Event {
   string event = 1;
   oneof data {
     BufferOverflowData buffer_overflow = 10;
+    WifiConnectProgress wifi_connect_progress = 11;
+    UpgradeProgress upgrade_progress = 12;
   }
 }
 message BufferOverflowData {
