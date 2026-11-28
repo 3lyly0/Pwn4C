@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/3lyly0/Pwn4C/internal/config"
 	"github.com/3lyly0/Pwn4C/internal/drone"
 	"golang.org/x/term"
 )
@@ -29,6 +30,15 @@ type shellState struct {
 	jobs          *Manager
 	out           io.Writer
 	listenPersist bool
+
+	profile  *config.Profile
+	channels []int
+	dwellMs  int
+	persist  bool
+	ttlSec   int
+	outDir   string
+	band     string
+	droneID  string
 }
 
 func (s *shellState) rpc() *drone.ControlClient {

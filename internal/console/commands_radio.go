@@ -108,7 +108,14 @@ func (s *shellState) doStop() {
 }
 
 func (s *shellState) doHop(arg string) {
-	channels := []int{1, 6, 11}
+	channels := s.channels
+	if len(channels) == 0 {
+		channels = []int{1, 6, 11}
+	}
+	dwell := s.dwellMs
+	if dwell == 0 {
+		dwell = 250
+	}
 	if arg != "" {
 		parsed, err := s.ops.ParseChannelList(arg)
 		if err != nil {
@@ -117,8 +124,7 @@ func (s *shellState) doHop(arg string) {
 		}
 		channels = parsed
 	}
-	s.startHop(channels, 250)
-	return
+	s.startHop(channels, dwell)
 }
 
 func (s *shellState) doPower(arg string) {

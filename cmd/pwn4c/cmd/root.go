@@ -41,6 +41,7 @@ func Execute() {
 
 func init() {
 	rootCmd.PersistentFlags().StringVar(&globalPSK, "psk", "", "Pre-shared key for HMAC-SHA256 control channel authentication (or set PWN4C_PSK)")
+	rootCmd.PersistentFlags().StringVar(&profileName, "profile", "", "Named target profile under ~/.config/pwn4c/profiles")
 
 	// Keep the version advertised in DISCOVER packets in sync with the binary.
 	drone.ClientVersion = Version

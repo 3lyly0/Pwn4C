@@ -53,6 +53,16 @@ because hashcat 22000 requires the ESSID.`,
 			target = args[0]
 		}
 
+		if p, ok, err := loadedProfile(); err != nil {
+			fmt.Printf("[!] %v\n", err)
+			os.Exit(1)
+		} else if ok {
+			if err := applyHarvestProfile(cmd, p); err != nil {
+				fmt.Printf("[!] %v\n", err)
+				os.Exit(1)
+			}
+		}
+
 		if harvestTimeout <= 0 {
 			fmt.Println("[!] --timeout must be a positive number of seconds.")
 			os.Exit(1)

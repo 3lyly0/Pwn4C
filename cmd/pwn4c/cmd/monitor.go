@@ -47,6 +47,16 @@ Use -o - to stream raw PCAP bytes to stdout for live Wireshark analysis:
 			target = args[0]
 		}
 
+		if p, ok, err := loadedProfile(); err != nil {
+			fmt.Fprintf(logOut, "[!] %v\n", err)
+			os.Exit(1)
+		} else if ok {
+			if err := applyMonitorProfile(cmd, p); err != nil {
+				fmt.Fprintf(logOut, "[!] %v\n", err)
+				os.Exit(1)
+			}
+		}
+
 		if target == "" {
 			fmt.Fprintln(logOut, "[*] No target specified, searching for active drones...")
 			drones, err := drone.Discover(2*time.Second, "")

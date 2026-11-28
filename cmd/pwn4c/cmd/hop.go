@@ -51,6 +51,16 @@ var hopCmd = &cobra.Command{
 			target = args[0]
 		}
 
+		if p, ok, err := loadedProfile(); err != nil {
+			fmt.Printf("[!] %v\n", err)
+			os.Exit(1)
+		} else if ok {
+			if err := applyHopProfile(cmd, p); err != nil {
+				fmt.Printf("[!] %v\n", err)
+				os.Exit(1)
+			}
+		}
+
 		if target == "" {
 			fmt.Println("[*] Searching for active Pwn4C drone...")
 			drones, err := drone.Discover(2*time.Second, "")

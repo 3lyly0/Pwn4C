@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/3lyly0/Pwn4C/internal/config"
 	"github.com/3lyly0/Pwn4C/internal/console"
 	"github.com/spf13/cobra"
 )
@@ -39,7 +40,15 @@ Inside the menu, actions that need a network operate on the selected one
 				status.DroneID, target, status.FirmwareVersion)
 		}
 
-		console.Run(client, target, bufio.NewReader(os.Stdin), shellOps())
+		var prof *config.Profile
+		if p, ok, err := loadedProfile(); err != nil {
+			fmt.Printf("[!] %v\n", err)
+			os.Exit(1)
+		} else if ok {
+			prof = &p
+		}
+
+		console.Run(client, target, bufio.NewReader(os.Stdin), shellOps(), prof)
 	},
 }
 

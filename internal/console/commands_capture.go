@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -59,11 +60,17 @@ func (s *shellState) doListen(deauth bool) {
 	}
 
 	if !deauth {
+		persist := s.listenPersist
 		ttl := 0
-		if s.listenPersist {
+		if persist {
 			ttl = 3600
+		} else if s.profile != nil {
+			// A loaded profile supplies the capture defaults; an explicit
+			// `listen persist` still wins and keeps its one-hour TTL.
+			persist = s.persist
+			ttl = s.ttlSec
 		}
-		s.startMonitor(channel, bssid, outPath, s.listenPersist, ttl)
+		s.startMonitor(channel, bssid, outPath, persist, ttl)
 		return
 	}
 
@@ -196,6 +203,9 @@ func (s *shellState) doHarvest() {
 		fmt.Printf("[*] Harvesting %s (BSSID %s, ch%d).\n",
 			s.selected.ssid, s.selected.bssid, s.selected.channel)
 	} else {
+		if s.profile != nil && len(s.channels) > 0 {
+			channel = s.channels[0]
+		}
 		fmt.Printf("[*] No network selected — harvesting on channel %d without a BSSID filter.\n", channel)
 		fmt.Print("[*] Channel to harvest on (empty = 6): ")
 		v, err := s.readLine()
@@ -238,6 +248,9 @@ func (s *shellState) doHarvest() {
 	outPath := strings.TrimSpace(v)
 	if outPath == "" {
 		outPath = "hs.hc22000"
+		if s.outDir != "" {
+			outPath = filepath.Join(s.outDir, "hs.hc22000")
+		}
 	}
 
 	s.startHarvest(channel, bssid, outPath, timeout, kick)

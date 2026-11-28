@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/3lyly0/Pwn4C/internal/config"
 	"github.com/3lyly0/Pwn4C/internal/drone"
 )
 
@@ -32,6 +33,7 @@ const shellMenu = `
  17) jobs         list background jobs
  18) attach       follow a job log (Ctrl+C detaches)
  19) kill         cancel a background job
+ 20) profile      save, load, list, or delete a target profile
      upgrade      flash a sysupgrade image in the background
      monitor      same as listen
 
@@ -80,7 +82,7 @@ func (s *shellState) dispatch(line string) bool {
 	line = strings.ToLower(line)
 
 	switch line {
-	case "jobs", "attach", "kill", "17", "18", "19", "q", "quit", "exit", "menu", "help", "h", "?":
+	case "jobs", "attach", "kill", "17", "18", "19", "20", "profile", "q", "quit", "exit", "menu", "help", "h", "?":
 	default:
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		err := s.session.Ensure(ctx)
@@ -131,6 +133,8 @@ func (s *shellState) dispatch(line string) bool {
 		s.doAttach(arg)
 	case "19", "kill":
 		s.doKill(arg)
+	case "20", "profile":
+		s.doProfile(arg)
 	case "upgrade":
 		s.doUpgrade()
 	case "monitor":
@@ -188,7 +192,7 @@ func (s *shellState) startReceiver(outPath string) (*drone.FrameReceiver, *atomi
 
 // Run is the numbered menu. The cobra command resolves the target and dials
 // before calling Run. Close happens when the menu returns.
-func Run(client *drone.ControlClient, target string, in *bufio.Reader, ops Ops) {
+func Run(client *drone.ControlClient, target string, in *bufio.Reader, ops Ops, prof *config.Profile) {
 	session := drone.NewReconnecting(client, drone.ReconnectConfig{Addr: target})
 	s := &shellState{
 		session: session,
@@ -196,6 +200,9 @@ func Run(client *drone.ControlClient, target string, in *bufio.Reader, ops Ops) 
 		in:      in,
 		ops:     ops,
 		jobs:    NewManager(),
+	}
+	if prof != nil {
+		s.applyProfile(*prof)
 	}
 	s.run()
 }
