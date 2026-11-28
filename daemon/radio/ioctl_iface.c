@@ -364,8 +364,9 @@ int radio_set_mac(daemon_t *d, const uint8_t mac[6])
     /* Apply MAC via SIOCSIFHWADDR ioctl */
     r = iface_set_mac(d->wlan_iface, mac);
     if (r != 0) {
-        /* Fallback if driver requires ip command */
-        r = iw_run("ip link set %s address %s", d->wlan_iface, macstr);
+        /* Fallback if driver requires ip command (argv, no shell) */
+        char *args_ip[] = {"ip", "link", "set", d->wlan_iface, "address", macstr, NULL};
+        r = iw_run_argv(args_ip);
     }
 
     if (was_up == 1) {
@@ -380,7 +381,8 @@ int radio_set_mac(daemon_t *d, const uint8_t mac[6])
     if (radio_read_mac(d, got) == 0) {
         if (memcmp(got, mac, 6) != 0) {
             /* One retry through iproute2: some drivers only accept it there. */
-            (void)iw_run("ip link set %s address %s", d->wlan_iface, macstr);
+            char *args_ip_retry[] = {"ip", "link", "set", d->wlan_iface, "address", macstr, NULL};
+            (void)iw_run_argv(args_ip_retry);
             if (radio_read_mac(d, got) != 0 || memcmp(got, mac, 6) != 0) {
                 util_mac_to_str(got, gotstr, sizeof(gotstr));
                 util_log("radio", "MAC set %s rejected by driver (still %s)",
