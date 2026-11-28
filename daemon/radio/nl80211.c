@@ -504,9 +504,14 @@ int radio_set_txpower(daemon_t *d, int dbm, int *actual_dbm)
 
     if (r != 0) {
         /* `phy` is valid even when the network interface is down */
-        r = iw_run("iw phy phy0 set txpower fixed %d", mbm);
+        char mbm_str[16];
+        char *args_phy[] = {"iw", "phy", "phy0", "set", "txpower", "fixed", mbm_str, NULL};
+        char *args_dev[] = {"iw", "dev", d->wlan_iface, "set", "txpower", "fixed", mbm_str, NULL};
+
+        (void)snprintf(mbm_str, sizeof(mbm_str), "%d", mbm);
+        r = iw_run_argv(args_phy);
         if (r != 0) {
-            r = iw_run("iw dev %s set txpower fixed %d", d->wlan_iface, mbm);
+            r = iw_run_argv(args_dev);
         }
     }
 
