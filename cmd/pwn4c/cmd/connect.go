@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -113,6 +114,58 @@ func waitForWifiJoin(client *drone.ControlClient, timeoutSec int, share bool) (b
 	}
 }
 
+// retryableWaitError reports whether a failed WifiConnect wait is worth
+// retrying: a timeout or dropped control channel (the station FSM may still be
+// running), or a station profile apply failure.
+func retryableWaitError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "control connection closed") ||
+		strings.Contains(msg, "read response:") ||
+		strings.Contains(msg, "write command:") ||
+		strings.Contains(msg, "INTERFACE_ERROR")
+}
+
+// connectionLost reports whether err means the control channel is no longer
+// usable. A cancelled WaitWifiConnect closes the socket, so the next request
+// would fail with "control connection closed" anyway.
+func connectionLost(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "control connection closed") ||
+		strings.Contains(msg, "read response:") ||
+		strings.Contains(msg, "write command:")
+}
+
+// abortStationAttempt cancels any station FSM still running on the daemon
+// before a retry. If the previous wait timed out, the control socket is gone:
+// re-dial the drone and cancel the op on the fresh connection. Disconnect
+// errors are ignored because the next WifiConnect restarts the profile.
+func abortStationAttempt(client *drone.ControlClient, target string) *drone.ControlClient {
+	disconnect := func(c *drone.ControlClient) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		return c.WifiDisconnect(ctx)
+	}
+	if err := disconnect(client); err == nil || !connectionLost(err) {
+		return client
+	}
+	_ = client.Close()
+	client = connectOrExit(target)
+	_ = disconnect(client)
+	return client
+}
+
 var connectCmd = &cobra.Command{
 	Use:   "connect <ssid> [password]",
 	Short: "Join the drone to an upstream Wi-Fi network (station mode)",
@@ -139,7 +192,7 @@ is up (or --timeout expires) and then prints the assigned IP.`,
 		target = resolveTargetOrExit(target)
 
 		client := connectOrExit(target)
-		defer client.Close()
+		defer func() { _ = client.Close() }()
 
 		password := connectPassword
 		if len(args) == 2 && !cmd.Flags().Changed("password") {
@@ -224,9 +277,10 @@ is up (or --timeout expires) and then prints the assigned IP.`,
 			attemptCancel()
 			if err != nil {
 				fmt.Printf("[!] Connect failed: %v\n", err)
-				if attempt == attempts {
+				if attempt == attempts || !retryableWaitError(err) {
 					os.Exit(1)
 				}
+				client = abortStationAttempt(client, target)
 				fmt.Println("[*] Transient failure; restarting the station profile...")
 				continue
 			}
@@ -242,6 +296,9 @@ is up (or --timeout expires) and then prints the assigned IP.`,
 
 			// A CONN_FAILED/TEMP-DISABLED network is ignored by the supplicant
 			// for minutes unless wifi is restarted, which WifiConnect does.
+			// Cancel any lingering station FSM first; a status timeout may have
+			// left the control channel dead.
+			client = abortStationAttempt(client, target)
 			fmt.Println("[*] Transient failure; restarting the station profile...")
 		}
 	},
