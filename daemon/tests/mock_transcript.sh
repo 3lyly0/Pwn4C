@@ -39,7 +39,7 @@ sleep 0.4   # let it bind sockets
 echo "    Daemon PID: $DAEMON_PID"
 echo ""
 
-trap "kill $DAEMON_PID 2>/dev/null || true; wait $DAEMON_PID 2>/dev/null || true; echo ''; echo '[8] Daemon stopped'" EXIT
+trap 'rc=$?; kill $DAEMON_PID 2>/dev/null || true; wait $DAEMON_PID 2>/dev/null || true; echo; echo "[8] Daemon stopped"; exit $rc' EXIT
 
 # ── Step 3: UDP Discovery ─────────────────────────────────────────────────── #
 echo "[3] Sending DISCOVER broadcast to 127.0.0.1:$DISC_PORT..."
