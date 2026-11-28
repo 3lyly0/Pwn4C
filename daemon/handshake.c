@@ -211,6 +211,10 @@ void hs_observe(daemon_t *d, const uint8_t *frame, size_t len)
 
     if (eapol_parse_frame(frame, len, &msg) < 0) { return; }
 
+    /* Live capture and hs_mock_inject both arrive here, before the frame is
+     * copied into the best-effort UDP ring. Beacons already returned. */
+    (void)crit_offer(frame, len, msg.has_pmkid, d ? d->channel : 0);
+
     p = hs_pair_get(msg.bssid, msg.sta);
     p->frames++;
     p->last_ms = util_monotonic_ms();

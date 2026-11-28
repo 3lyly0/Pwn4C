@@ -5,7 +5,7 @@
 set -e
 
 ROOT="$(dirname "$0")/.."
-HOT_PATHS="radio ops capture control/handlers_monitor.c control/handlers_inject.c control/handlers_radio.c"
+HOT_PATHS="radio ops capture critical control/handlers_monitor.c control/handlers_inject.c control/handlers_radio.c"
 FORBIDDEN="sh -c|system\(|popen\(|util_run_cmd\("
 
 VIOLATIONS=0
@@ -22,6 +22,12 @@ for dir_or_file in $HOT_PATHS; do
             if grep -E "$FORBIDDEN" "$f" >/dev/null 2>&1; then
                 echo "FAIL: $f contains shell spawn"
                 VIOLATIONS=$((VIOLATIONS + 1))
+            fi
+            if [ "$dir_or_file" = "critical" ]; then
+                if grep -E 'malloc\(|calloc\(|realloc\(|strdup\(' "$f" >/dev/null 2>&1; then
+                    echo "FAIL: $f allocates on the critical-frame path"
+                    VIOLATIONS=$((VIOLATIONS + 1))
+                fi
             fi
         done
     elif [ -f "$path" ]; then

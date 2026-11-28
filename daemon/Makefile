@@ -26,7 +26,7 @@ SRCS := main.c util.c json_parse.c \
         control/handlers_wifi.c control/handlers_rogue.c control/handlers_upgrade.c \
         control/handlers_meta.c \
         mock.c wifi_scan.c wifi_sta.c wifi/sta_fsm.c beacon_parse.c \
-        eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c \
+        eapol_parse.c handshake.c critical/eapol_ring.c client_parse.c clients.c rogue_ap.c \
         ops/hop.c ops/deadman.c ops/upgrade_fsm.c
 
 OBJS := $(SRCS:.c=.o)
@@ -93,7 +93,7 @@ cross: $(SRCS) pwn4cd.h
 TEST_SRCS := tests/test_json.c tests/test_stream_hdr.c \
              tests/test_hex_decode.c tests/test_bpf.c tests/test_beacon.c \
              tests/test_wpa_psk.c tests/test_eapol.c tests/test_clients.c \
-             tests/test_rogue_ap.c tests/test_spawn.c
+             tests/test_rogue_ap.c tests/test_spawn.c tests/test_critical.c
 TEST_BIN  := tests/run_tests
 
 HOP_TEST_BIN := tests/run_hop_tests
@@ -103,10 +103,10 @@ test: $(TEST_BIN) $(HOP_TEST_BIN)
 	./$(TEST_BIN)
 	./$(HOP_TEST_BIN)
 
-$(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c util/run_exec.c capture.c beacon_parse.c eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c
+$(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c util/run_exec.c capture.c beacon_parse.c eapol_parse.c handshake.c critical/eapol_ring.c client_parse.c clients.c rogue_ap.c
 	@mkdir -p tests
 	$(CC_NATIVE) $(CFLAGS_NATIVE) $(LDFLAGS_NATIVE) -DTEST_COMBINED -I. -o $@ \
-		$(TEST_SRCS) tests/run_tests.c json_parse.c util.c util/run_exec.c capture.c beacon_parse.c eapol_parse.c handshake.c client_parse.c clients.c rogue_ap.c
+		$(TEST_SRCS) tests/run_tests.c json_parse.c util.c util/run_exec.c capture.c beacon_parse.c eapol_parse.c handshake.c critical/eapol_ring.c client_parse.c clients.c rogue_ap.c
 	@echo "[test] built: $@"
 
 $(HOP_TEST_BIN): tests/test_hop_deadman.c tests/stub_ctrl.c ops/hop.c ops/deadman.c \

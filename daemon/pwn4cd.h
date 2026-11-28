@@ -514,6 +514,23 @@ int         hs_ready_count(void);
 /* Serialise up to HS_JSON_PAIRS ready pairs into a static buffer. */
 const char *hs_report(int offset, bool reset, int *total_out);
 
+/* critical/eapol_ring.c — bounded copy of EAPOL/PMKID frames. */
+#define CRIT_SLOTS      32u
+#define CRIT_FRAME_MAX  320u
+#define CRIT_PAGE_MAX   4u
+
+void     crit_reset(void);
+int      crit_offer(const uint8_t *frame, size_t len, bool pmkid, int channel);
+uint32_t crit_pending_count(void);
+uint32_t crit_dropped_count(void);
+void     crit_rearm_push(void);
+void     crit_clear_pushed(uint32_t seq);
+uint32_t crit_ack(uint32_t through_seq);
+int      crit_copy_nth(int nth, uint32_t *seq, bool *pmkid, int *channel,
+                       uint8_t *dst, uint16_t dst_cap, uint16_t *len);
+int      crit_copy_oldest_unpushed(uint32_t *seq, bool *pmkid, int *channel,
+                                   uint8_t *dst, uint16_t dst_cap, uint16_t *len);
+
 /* wifi_sta.c — managed station mode (WIFI_CONNECT / STATUS / DISCONNECT)   */
 typedef struct {
     char ssid[SCAN_SSID_MAX + 1];

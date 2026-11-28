@@ -337,6 +337,7 @@ int run_eapol_tests(void)
     test_prefer_m1_and_m2();
 
     hs_reset();
+    crit_reset();
 
     printf("  %d passed, %d failed\n", g_passed, g_failed);
     return g_failed;

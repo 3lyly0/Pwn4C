@@ -173,6 +173,7 @@ def hot_path_purity():
     hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_monitor.c"))
     hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_inject.c"))
     hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_radio.c"))
+    hot_files += glob.glob(os.path.join(ROOT, "critical", "*.c"))
 
     forbidden = ["sh -c", "system(", "popen(", "util_run_cmd("]
     violations = []
@@ -185,9 +186,12 @@ def hot_path_purity():
         if os.path.basename(fpath) == "fallback_exec.c":
             continue
 
+        tokens = list(forbidden)
+        if os.path.normpath(fpath).replace("\\", "/").find("/critical/") != -1:
+            tokens += ["malloc(", "calloc(", "realloc(", "strdup("]
         with open(fpath, encoding="utf-8") as f:
             text = f.read()
-            for token in forbidden:
+            for token in tokens:
                 if token in text:
                     violations.append((fpath, token))
 

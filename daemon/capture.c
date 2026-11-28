@@ -505,7 +505,8 @@ int capture_read_frame(daemon_t *d)
         }
         ring_push_frame(d, MOCK_FRAME, (uint16_t)MOCK_FRAME_LEN);
         /* Feed one canned 4-way handshake through the real parser so the
-         * harvest path is exercised end-to-end without a radio. */
+         * harvest path is exercised end-to-end without a radio. The four
+         * EAPOL frames enter the critical ring from hs_observe. */
         hs_mock_inject(d);
         /* Same for the station inventory: a probing client and an
          * associated one. */
@@ -534,8 +535,9 @@ int capture_read_frame(daemon_t *d)
         return 0;
     }
 
-    /* Handshake harvesting sees every frame before it enters the ring, so a
-     * full ring or a slow control client cannot hide an EAPOL exchange. */
+    /* Handshake harvesting and the critical EAPOL ring both see this frame
+     * before it enters the best-effort UDP ring. crit_offer runs inside
+     * hs_observe. Do not call it again here. */
     hs_observe(d, frame_buf, (size_t)n);
 
     /* Station inventory: who is here, which AP they are on, what they probe
