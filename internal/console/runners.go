@@ -46,7 +46,7 @@ func (s *shellState) startHarvest(channel int, bssid, outPath string, timeout in
 		if kick && bssid != "" {
 			ops.RunHarvestDeauth(client, bssid, "ff:ff:ff:ff:ff:ff", channel, 5)
 		}
-		var cur localCursor
+		var cur drone.CriticalCursor
 		seenUnit := map[string]bool{}
 		var units []drone.Handshake
 		deadline := time.Now().Add(time.Duration(timeout) * time.Second)
@@ -118,7 +118,7 @@ func (s *shellState) startMonitor(channel int, bssid, outPath string, persist bo
 			_ = client.SetFilter(bg, false, "")
 		}
 		log(fmt.Sprintf("monitor channel %d persist=%t ttl=%d -> %s", channel, persist, ttlSec, outPath))
-		var cur localCursor
+		var cur drone.CriticalCursor
 		frames := 0
 		for {
 			if err := ctx.Err(); err != nil {
@@ -243,57 +243,4 @@ func (s *shellState) startUpgrade(imagePath string) {
 		}
 		return err
 	})
-}
-
-type localCursor struct {
-	LastAcked uint32
-	seen      map[uint32]drone.CriticalFrame
-}
-
-func (cur *localCursor) Pull(ctx context.Context, c *drone.ControlClient) ([]drone.CriticalFrame, error) {
-	if cur.seen == nil {
-		cur.seen = map[uint32]drone.CriticalFrame{}
-	}
-	page, err := c.GetCriticalFrames(ctx, 4)
-	if err != nil {
-		return nil, err
-	}
-	var fresh []drone.CriticalFrame
-	for _, f := range page.Frames {
-		if f.Seq == 0 || f.Seq <= cur.LastAcked {
-			continue
-		}
-		if _, ok := cur.seen[f.Seq]; ok {
-			continue
-		}
-		cur.seen[f.Seq] = f
-		fresh = append(fresh, f)
-	}
-	next := cur.LastAcked + 1
-	through := cur.LastAcked
-	for {
-		if _, ok := cur.seen[next]; !ok {
-			break
-		}
-		through = next
-		if next == ^uint32(0) {
-			break
-		}
-		next++
-	}
-	if through >= cur.LastAcked+1 {
-		if _, err := c.AckCriticalFrames(ctx, through); err != nil {
-			for _, f := range fresh {
-				delete(cur.seen, f.Seq)
-			}
-			return nil, err
-		}
-		cur.LastAcked = through
-		for seq := range cur.seen {
-			if seq <= cur.LastAcked {
-				delete(cur.seen, seq)
-			}
-		}
-	}
-	return fresh, nil
 }
