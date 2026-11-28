@@ -221,9 +221,12 @@ int radio_enter_monitor(daemon_t *d, int channel)
     r = -1;
 #endif
     if (r != 0) {
-        r = iw_run("iw dev %s set type monitor", d->wlan_iface);
+        char *args_set[] = {"iw", "dev", d->wlan_iface, "set", "type", "monitor", NULL};
+        r = iw_run_argv(args_set);
         if (r != 0) {
             util_log("radio", "iw set type monitor failed: %d — trying del/add", r);
+            /* del/add is a cold-path fallback; keep the shell-based multi-command
+             * iw_run here for now (Phase 4 focuses on hot paths only). */
             r = iw_run("iw dev %s del 2>/dev/null; "
                        "iw phy phy0 interface add %s type monitor 2>/dev/null",
                        d->wlan_iface, d->wlan_iface);
@@ -247,9 +250,14 @@ int radio_enter_monitor(daemon_t *d, int channel)
     r = -1;
 #endif
     if (r != 0) {
-        r = iw_run("iw dev %s set channel %d HT20", d->wlan_iface, channel);
+        char ch_str[16];
+        char *args_ht20[] = {"iw", "dev", d->wlan_iface, "set", "channel", ch_str, "HT20", NULL};
+        char *args_plain[] = {"iw", "dev", d->wlan_iface, "set", "channel", ch_str, NULL};
+
+        (void)snprintf(ch_str, sizeof(ch_str), "%d", channel);
+        r = iw_run_argv(args_ht20);
         if (r != 0) {
-            r = iw_run("iw dev %s set channel %d", d->wlan_iface, channel);
+            r = iw_run_argv(args_plain);
             if (r != 0) {
                 util_log("radio", "channel set failed: %d", r);
                 return -1;
