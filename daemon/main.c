@@ -57,7 +57,9 @@ static void usage(const char *prog)
         "  --eth   IF          Ethernet interface (default: eth0)\n"
         "  --psk   SECRET      Require HMAC-SHA256 PSK authentication on TCP :4444\n"
         "  --psk-file PATH     Read PSK from file (default: /etc/pwn4c.key if present)\n"
-        "  --idle-timeout SEC  Dead-man: no control command for SEC seconds closes the client and stops monitor, unless that session was started with persist and a ttl. UDP stream traffic does not count. 0 disables.\n",
+        "  --idle-timeout SEC  Dead-man: no control command for SEC seconds closes the client and stops monitor, unless that session was started with persist and a ttl. UDP stream traffic does not count. 0 disables.\n"
+        "  --ota-pubkey PATH   Ed25519 public key file for OTA verification (64-char hex)\n"
+        "                      (default: /etc/pwn4c/ota.pub if present; also PWN4C_OTA_PUBKEY env)\n",
         prog);
 }
 
@@ -68,6 +70,7 @@ int main(int argc, char *argv[])
     struct sigaction sa;
     const char *psk_file = PSK_FILE_DEFAULT;
     bool explicit_psk = false;
+    const char *ota_pubkey_path_arg = NULL;
 
     /* ── Initialize daemon state ────────────────────────────────────────── */
     memset(&g_daemon, 0, sizeof(g_daemon));
@@ -125,6 +128,8 @@ int main(int argc, char *argv[])
             if (g_daemon.idle_timeout_sec < 0) {
                 g_daemon.idle_timeout_sec = 0;
             }
+        } else if (strcmp(argv[i], "--ota-pubkey") == 0 && i + 1 < argc) {
+            ota_pubkey_path_arg = argv[++i];
         } else if (strcmp(argv[i], "--help") == 0
                 || strcmp(argv[i], "-h") == 0) {
             usage(argv[0]);
@@ -152,6 +157,30 @@ int main(int argc, char *argv[])
              g_daemon.eth_iface,
              g_daemon.psk_required ? "enabled" : "off",
              g_daemon.idle_timeout_sec);
+
+    {
+        const char *path = NULL;
+        const char *env_val = getenv("PWN4C_OTA_PUBKEY");
+
+        if (ota_pubkey_path_arg) {
+            path = ota_pubkey_path_arg;
+        } else if (env_val) {
+            if (strlen(env_val) == OTA_PUBKEY_HEX_LEN) {
+                (void)snprintf(g_daemon.ota_pubkey_hex,
+                               sizeof(g_daemon.ota_pubkey_hex), "%s", env_val);
+                g_daemon.ota_pubkey_loaded = true;
+                path = NULL;
+            } else {
+                path = env_val;
+            }
+        } else {
+            path = OTA_PUBKEY_PATH_DEFAULT;
+        }
+
+        if (path && !g_daemon.ota_pubkey_loaded) {
+            ota_pubkey_load(&g_daemon, path);
+        }
+    }
 
     /* ── Install signal handlers ────────────────────────────────────────── */
     memset(&sa, 0, sizeof(sa));

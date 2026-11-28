@@ -65,6 +65,10 @@
 /* Default pre-shared key file path on OpenWrt rootfs (§4.1) */
 #define PSK_FILE_DEFAULT    "/etc/pwn4c.key"
 
+/* OTA Ed25519 public key (32 bytes raw, 64 hex chars). */
+#define OTA_PUBKEY_HEX_LEN      64
+#define OTA_PUBKEY_PATH_DEFAULT "/etc/pwn4c/ota.pub"
+
 /* Max channels in the 2.4 GHz band */
 #define CHAN_MIN            1
 #define CHAN_MAX            13
@@ -195,6 +199,10 @@ typedef struct {
     char         psk[128];              /* pre-shared key secret              */
     bool         client_authed;         /* true if current TCP client authed  */
     char         auth_nonce[33];        /* 32-hex-char per-connection nonce   */
+
+    /* OTA Ed25519 public key (64 hex chars, NUL-terminated). */
+    char         ota_pubkey_hex[OTA_PUBKEY_HEX_LEN + 1];
+    bool         ota_pubkey_loaded;
 
     /* Self-healing & dead-man failsafe (§4.2) */
     int          idle_timeout_sec;      /* 0 = disabled; >0 = dead-man timer  */
@@ -571,6 +579,9 @@ int   sta_fsm_start(daemon_t *d, const char *id, const char *ssid, const char *p
 void  sta_fsm_tick(daemon_t *d);
 void  sta_fsm_abort(daemon_t *d, bool notify);
 bool  sta_fsm_busy(void);
+
+/* ops/ota_pubkey.c */
+void  ota_pubkey_load(daemon_t *d, const char *path);
 
 /* ops/upgrade_fsm.c — non-blocking UPGRADE */
 int   upgrade_fsm_start(daemon_t *d, const char *id,

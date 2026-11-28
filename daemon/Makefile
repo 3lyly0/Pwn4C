@@ -28,7 +28,7 @@ SRCS := main.c util.c json_parse.c \
         control/handlers_meta.c \
         mock.c wifi_scan.c wifi_sta.c wifi/sta_fsm.c beacon_parse.c \
         eapol_parse.c handshake.c critical/eapol_ring.c critical/flush.c client_parse.c clients.c rogue_ap.c \
-        ops/hop.c ops/deadman.c ops/upgrade_fsm.c \
+        ops/hop.c ops/deadman.c ops/upgrade_fsm.c ops/ota_pubkey.c \
         third_party/monocypher/monocypher.c crypto/ed25519_verify.c \
         third_party/nanopb/pb_common.c third_party/nanopb/pb_encode.c \
         third_party/nanopb/pb_decode.c third_party/nanopb/control.pb.c
