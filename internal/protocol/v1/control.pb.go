@@ -23,8 +23,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type Status int32
+
+const (
+	Status_STATUS_UNSPECIFIED Status = 0
+	Status_STATUS_OK          Status = 1
+	Status_STATUS_ERROR       Status = 2
+)
+
+// Enum value maps for Status.
+var (
+	Status_name = map[int32]string{
+		0: "STATUS_UNSPECIFIED",
+		1: "STATUS_OK",
+		2: "STATUS_ERROR",
+	}
+	Status_value = map[string]int32{
+		"STATUS_UNSPECIFIED": 0,
+		"STATUS_OK":          1,
+		"STATUS_ERROR":       2,
+	}
+)
+
+func (x Status) Enum() *Status {
+	p := new(Status)
+	*p = x
+	return p
+}
+
+func (x Status) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Status) Descriptor() protoreflect.EnumDescriptor {
+	return file_pwn4c_v1_control_proto_enumTypes[0].Descriptor()
+}
+
+func (Status) Type() protoreflect.EnumType {
+	return &file_pwn4c_v1_control_proto_enumTypes[0]
+}
+
+func (x Status) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Status.Descriptor instead.
+func (Status) EnumDescriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{0}
+}
+
 type Request struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,28,opt,name=id,proto3" json:"id,omitempty"`
 	// Types that are valid to be assigned to Params:
 	//
 	//	*Request_GetChallenge
@@ -87,6 +137,13 @@ func (x *Request) ProtoReflect() protoreflect.Message {
 // Deprecated: Use Request.ProtoReflect.Descriptor instead.
 func (*Request) Descriptor() ([]byte, []int) {
 	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *Request) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
 }
 
 func (x *Request) GetParams() isRequest_Params {
@@ -4915,12 +4972,585 @@ func (x *BufferOverflowData) GetDroppedFrames() uint64 {
 	return 0
 }
 
+type Response struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status Status                 `protobuf:"varint,2,opt,name=status,proto3,enum=pwn4c.v1.Status" json:"status,omitempty"`
+	Error  *Error                 `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	// Types that are valid to be assigned to Data:
+	//
+	//	*Response_Challenge
+	//	*Response_Auth
+	//	*Response_StatusData
+	//	*Response_StartMonitor
+	//	*Response_StopMonitor
+	//	*Response_RestoreNormal
+	//	*Response_SetChannel
+	//	*Response_SetFilter
+	//	*Response_HopStart
+	//	*Response_HopStop
+	//	*Response_Injection
+	//	*Response_TxPower
+	//	*Response_Mac
+	//	*Response_Reboot
+	//	*Response_Diagnostics
+	//	*Response_Handshakes
+	//	*Response_Clients
+	//	*Response_RogueAp
+	//	*Response_WifiScan
+	//	*Response_WifiConnect
+	//	*Response_WifiStatus
+	//	*Response_WifiDisconnect
+	//	*Response_Upgrade
+	//	*Response_CriticalFrames
+	//	*Response_AckCriticalFrames
+	Data          isResponse_Data `protobuf_oneof:"data"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Response) Reset() {
+	*x = Response{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Response) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Response) ProtoMessage() {}
+
+func (x *Response) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Response.ProtoReflect.Descriptor instead.
+func (*Response) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *Response) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Response) GetStatus() Status {
+	if x != nil {
+		return x.Status
+	}
+	return Status_STATUS_UNSPECIFIED
+}
+
+func (x *Response) GetError() *Error {
+	if x != nil {
+		return x.Error
+	}
+	return nil
+}
+
+func (x *Response) GetData() isResponse_Data {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *Response) GetChallenge() *ChallengeData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Challenge); ok {
+			return x.Challenge
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetAuth() *AuthData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Auth); ok {
+			return x.Auth
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetStatusData() *StatusData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_StatusData); ok {
+			return x.StatusData
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetStartMonitor() *StartMonitorData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_StartMonitor); ok {
+			return x.StartMonitor
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetStopMonitor() *StopMonitorData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_StopMonitor); ok {
+			return x.StopMonitor
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetRestoreNormal() *RestoreNormalData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_RestoreNormal); ok {
+			return x.RestoreNormal
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetSetChannel() *SetChannelData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_SetChannel); ok {
+			return x.SetChannel
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetSetFilter() *SetFilterData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_SetFilter); ok {
+			return x.SetFilter
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetHopStart() *HopStartData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_HopStart); ok {
+			return x.HopStart
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetHopStop() *HopStopData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_HopStop); ok {
+			return x.HopStop
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetInjection() *InjectionData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Injection); ok {
+			return x.Injection
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetTxPower() *TxPowerData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_TxPower); ok {
+			return x.TxPower
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetMac() *MacData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Mac); ok {
+			return x.Mac
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetReboot() *RebootData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Reboot); ok {
+			return x.Reboot
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetDiagnostics() *DiagnosticsData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Diagnostics); ok {
+			return x.Diagnostics
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetHandshakes() *HandshakesData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Handshakes); ok {
+			return x.Handshakes
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetClients() *ClientsData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Clients); ok {
+			return x.Clients
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetRogueAp() *RogueApData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_RogueAp); ok {
+			return x.RogueAp
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetWifiScan() *WifiScanData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_WifiScan); ok {
+			return x.WifiScan
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetWifiConnect() *WifiConnectData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_WifiConnect); ok {
+			return x.WifiConnect
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetWifiStatus() *WifiStatusData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_WifiStatus); ok {
+			return x.WifiStatus
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetWifiDisconnect() *WifiDisconnectData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_WifiDisconnect); ok {
+			return x.WifiDisconnect
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetUpgrade() *UpgradeData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_Upgrade); ok {
+			return x.Upgrade
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetCriticalFrames() *CriticalFramesData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_CriticalFrames); ok {
+			return x.CriticalFrames
+		}
+	}
+	return nil
+}
+
+func (x *Response) GetAckCriticalFrames() *AckCriticalFramesData {
+	if x != nil {
+		if x, ok := x.Data.(*Response_AckCriticalFrames); ok {
+			return x.AckCriticalFrames
+		}
+	}
+	return nil
+}
+
+type isResponse_Data interface {
+	isResponse_Data()
+}
+
+type Response_Challenge struct {
+	Challenge *ChallengeData `protobuf:"bytes,10,opt,name=challenge,proto3,oneof"`
+}
+
+type Response_Auth struct {
+	Auth *AuthData `protobuf:"bytes,11,opt,name=auth,proto3,oneof"`
+}
+
+type Response_StatusData struct {
+	StatusData *StatusData `protobuf:"bytes,12,opt,name=status_data,json=statusData,proto3,oneof"`
+}
+
+type Response_StartMonitor struct {
+	StartMonitor *StartMonitorData `protobuf:"bytes,13,opt,name=start_monitor,json=startMonitor,proto3,oneof"`
+}
+
+type Response_StopMonitor struct {
+	StopMonitor *StopMonitorData `protobuf:"bytes,14,opt,name=stop_monitor,json=stopMonitor,proto3,oneof"`
+}
+
+type Response_RestoreNormal struct {
+	RestoreNormal *RestoreNormalData `protobuf:"bytes,15,opt,name=restore_normal,json=restoreNormal,proto3,oneof"`
+}
+
+type Response_SetChannel struct {
+	SetChannel *SetChannelData `protobuf:"bytes,16,opt,name=set_channel,json=setChannel,proto3,oneof"`
+}
+
+type Response_SetFilter struct {
+	SetFilter *SetFilterData `protobuf:"bytes,17,opt,name=set_filter,json=setFilter,proto3,oneof"`
+}
+
+type Response_HopStart struct {
+	HopStart *HopStartData `protobuf:"bytes,18,opt,name=hop_start,json=hopStart,proto3,oneof"`
+}
+
+type Response_HopStop struct {
+	HopStop *HopStopData `protobuf:"bytes,19,opt,name=hop_stop,json=hopStop,proto3,oneof"`
+}
+
+type Response_Injection struct {
+	Injection *InjectionData `protobuf:"bytes,20,opt,name=injection,proto3,oneof"`
+}
+
+type Response_TxPower struct {
+	TxPower *TxPowerData `protobuf:"bytes,21,opt,name=tx_power,json=txPower,proto3,oneof"`
+}
+
+type Response_Mac struct {
+	Mac *MacData `protobuf:"bytes,22,opt,name=mac,proto3,oneof"`
+}
+
+type Response_Reboot struct {
+	Reboot *RebootData `protobuf:"bytes,23,opt,name=reboot,proto3,oneof"`
+}
+
+type Response_Diagnostics struct {
+	Diagnostics *DiagnosticsData `protobuf:"bytes,24,opt,name=diagnostics,proto3,oneof"`
+}
+
+type Response_Handshakes struct {
+	Handshakes *HandshakesData `protobuf:"bytes,25,opt,name=handshakes,proto3,oneof"`
+}
+
+type Response_Clients struct {
+	Clients *ClientsData `protobuf:"bytes,26,opt,name=clients,proto3,oneof"`
+}
+
+type Response_RogueAp struct {
+	RogueAp *RogueApData `protobuf:"bytes,27,opt,name=rogue_ap,json=rogueAp,proto3,oneof"`
+}
+
+type Response_WifiScan struct {
+	WifiScan *WifiScanData `protobuf:"bytes,28,opt,name=wifi_scan,json=wifiScan,proto3,oneof"`
+}
+
+type Response_WifiConnect struct {
+	WifiConnect *WifiConnectData `protobuf:"bytes,29,opt,name=wifi_connect,json=wifiConnect,proto3,oneof"`
+}
+
+type Response_WifiStatus struct {
+	WifiStatus *WifiStatusData `protobuf:"bytes,30,opt,name=wifi_status,json=wifiStatus,proto3,oneof"`
+}
+
+type Response_WifiDisconnect struct {
+	WifiDisconnect *WifiDisconnectData `protobuf:"bytes,31,opt,name=wifi_disconnect,json=wifiDisconnect,proto3,oneof"`
+}
+
+type Response_Upgrade struct {
+	Upgrade *UpgradeData `protobuf:"bytes,32,opt,name=upgrade,proto3,oneof"`
+}
+
+type Response_CriticalFrames struct {
+	CriticalFrames *CriticalFramesData `protobuf:"bytes,33,opt,name=critical_frames,json=criticalFrames,proto3,oneof"`
+}
+
+type Response_AckCriticalFrames struct {
+	AckCriticalFrames *AckCriticalFramesData `protobuf:"bytes,34,opt,name=ack_critical_frames,json=ackCriticalFrames,proto3,oneof"`
+}
+
+func (*Response_Challenge) isResponse_Data() {}
+
+func (*Response_Auth) isResponse_Data() {}
+
+func (*Response_StatusData) isResponse_Data() {}
+
+func (*Response_StartMonitor) isResponse_Data() {}
+
+func (*Response_StopMonitor) isResponse_Data() {}
+
+func (*Response_RestoreNormal) isResponse_Data() {}
+
+func (*Response_SetChannel) isResponse_Data() {}
+
+func (*Response_SetFilter) isResponse_Data() {}
+
+func (*Response_HopStart) isResponse_Data() {}
+
+func (*Response_HopStop) isResponse_Data() {}
+
+func (*Response_Injection) isResponse_Data() {}
+
+func (*Response_TxPower) isResponse_Data() {}
+
+func (*Response_Mac) isResponse_Data() {}
+
+func (*Response_Reboot) isResponse_Data() {}
+
+func (*Response_Diagnostics) isResponse_Data() {}
+
+func (*Response_Handshakes) isResponse_Data() {}
+
+func (*Response_Clients) isResponse_Data() {}
+
+func (*Response_RogueAp) isResponse_Data() {}
+
+func (*Response_WifiScan) isResponse_Data() {}
+
+func (*Response_WifiConnect) isResponse_Data() {}
+
+func (*Response_WifiStatus) isResponse_Data() {}
+
+func (*Response_WifiDisconnect) isResponse_Data() {}
+
+func (*Response_Upgrade) isResponse_Data() {}
+
+func (*Response_CriticalFrames) isResponse_Data() {}
+
+func (*Response_AckCriticalFrames) isResponse_Data() {}
+
+type Frame struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*Frame_Request
+	//	*Frame_Response
+	//	*Frame_Event
+	Body          isFrame_Body `protobuf_oneof:"body"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Frame) Reset() {
+	*x = Frame{}
+	mi := &file_pwn4c_v1_control_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Frame) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Frame) ProtoMessage() {}
+
+func (x *Frame) ProtoReflect() protoreflect.Message {
+	mi := &file_pwn4c_v1_control_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Frame.ProtoReflect.Descriptor instead.
+func (*Frame) Descriptor() ([]byte, []int) {
+	return file_pwn4c_v1_control_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *Frame) GetBody() isFrame_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *Frame) GetRequest() *Request {
+	if x != nil {
+		if x, ok := x.Body.(*Frame_Request); ok {
+			return x.Request
+		}
+	}
+	return nil
+}
+
+func (x *Frame) GetResponse() *Response {
+	if x != nil {
+		if x, ok := x.Body.(*Frame_Response); ok {
+			return x.Response
+		}
+	}
+	return nil
+}
+
+func (x *Frame) GetEvent() *Event {
+	if x != nil {
+		if x, ok := x.Body.(*Frame_Event); ok {
+			return x.Event
+		}
+	}
+	return nil
+}
+
+type isFrame_Body interface {
+	isFrame_Body()
+}
+
+type Frame_Request struct {
+	Request *Request `protobuf:"bytes,1,opt,name=request,proto3,oneof"`
+}
+
+type Frame_Response struct {
+	Response *Response `protobuf:"bytes,2,opt,name=response,proto3,oneof"`
+}
+
+type Frame_Event struct {
+	Event *Event `protobuf:"bytes,3,opt,name=event,proto3,oneof"`
+}
+
+func (*Frame_Request) isFrame_Body() {}
+
+func (*Frame_Response) isFrame_Body() {}
+
+func (*Frame_Event) isFrame_Body() {}
+
 var File_pwn4c_v1_control_proto protoreflect.FileDescriptor
 
 const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\n" +
-	"\x16pwn4c/v1/control.proto\x12\bpwn4c.v1\"\xe5\r\n" +
-	"\aRequest\x12C\n" +
+	"\x16pwn4c/v1/control.proto\x12\bpwn4c.v1\"\xf5\r\n" +
+	"\aRequest\x12\x0e\n" +
+	"\x02id\x18\x1c \x01(\tR\x02id\x12C\n" +
 	"\rget_challenge\x18\x01 \x01(\v2\x1c.pwn4c.v1.GetChallengeParamsH\x00R\fgetChallenge\x12*\n" +
 	"\x04auth\x18\x02 \x01(\v2\x14.pwn4c.v1.AuthParamsH\x00R\x04auth\x12:\n" +
 	"\n" +
@@ -5370,7 +6000,53 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\x12BufferOverflowData\x12*\n" +
 	"\x11buffer_size_bytes\x18\x01 \x01(\rR\x0fbufferSizeBytes\x12\x18\n" +
 	"\achannel\x18\x02 \x01(\x05R\achannel\x12%\n" +
-	"\x0edropped_frames\x18\x03 \x01(\x04R\rdroppedFramesB9Z7github.com/3lyly0/Pwn4C/internal/protocol/v1;protocolv1b\x06proto3"
+	"\x0edropped_frames\x18\x03 \x01(\x04R\rdroppedFrames\"\xac\f\n" +
+	"\bResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12(\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x10.pwn4c.v1.StatusR\x06status\x12%\n" +
+	"\x05error\x18\x03 \x01(\v2\x0f.pwn4c.v1.ErrorR\x05error\x127\n" +
+	"\tchallenge\x18\n" +
+	" \x01(\v2\x17.pwn4c.v1.ChallengeDataH\x00R\tchallenge\x12(\n" +
+	"\x04auth\x18\v \x01(\v2\x12.pwn4c.v1.AuthDataH\x00R\x04auth\x127\n" +
+	"\vstatus_data\x18\f \x01(\v2\x14.pwn4c.v1.StatusDataH\x00R\n" +
+	"statusData\x12A\n" +
+	"\rstart_monitor\x18\r \x01(\v2\x1a.pwn4c.v1.StartMonitorDataH\x00R\fstartMonitor\x12>\n" +
+	"\fstop_monitor\x18\x0e \x01(\v2\x19.pwn4c.v1.StopMonitorDataH\x00R\vstopMonitor\x12D\n" +
+	"\x0erestore_normal\x18\x0f \x01(\v2\x1b.pwn4c.v1.RestoreNormalDataH\x00R\rrestoreNormal\x12;\n" +
+	"\vset_channel\x18\x10 \x01(\v2\x18.pwn4c.v1.SetChannelDataH\x00R\n" +
+	"setChannel\x128\n" +
+	"\n" +
+	"set_filter\x18\x11 \x01(\v2\x17.pwn4c.v1.SetFilterDataH\x00R\tsetFilter\x125\n" +
+	"\thop_start\x18\x12 \x01(\v2\x16.pwn4c.v1.HopStartDataH\x00R\bhopStart\x122\n" +
+	"\bhop_stop\x18\x13 \x01(\v2\x15.pwn4c.v1.HopStopDataH\x00R\ahopStop\x127\n" +
+	"\tinjection\x18\x14 \x01(\v2\x17.pwn4c.v1.InjectionDataH\x00R\tinjection\x122\n" +
+	"\btx_power\x18\x15 \x01(\v2\x15.pwn4c.v1.TxPowerDataH\x00R\atxPower\x12%\n" +
+	"\x03mac\x18\x16 \x01(\v2\x11.pwn4c.v1.MacDataH\x00R\x03mac\x12.\n" +
+	"\x06reboot\x18\x17 \x01(\v2\x14.pwn4c.v1.RebootDataH\x00R\x06reboot\x12=\n" +
+	"\vdiagnostics\x18\x18 \x01(\v2\x19.pwn4c.v1.DiagnosticsDataH\x00R\vdiagnostics\x12:\n" +
+	"\n" +
+	"handshakes\x18\x19 \x01(\v2\x18.pwn4c.v1.HandshakesDataH\x00R\n" +
+	"handshakes\x121\n" +
+	"\aclients\x18\x1a \x01(\v2\x15.pwn4c.v1.ClientsDataH\x00R\aclients\x122\n" +
+	"\brogue_ap\x18\x1b \x01(\v2\x15.pwn4c.v1.RogueApDataH\x00R\arogueAp\x125\n" +
+	"\twifi_scan\x18\x1c \x01(\v2\x16.pwn4c.v1.WifiScanDataH\x00R\bwifiScan\x12>\n" +
+	"\fwifi_connect\x18\x1d \x01(\v2\x19.pwn4c.v1.WifiConnectDataH\x00R\vwifiConnect\x12;\n" +
+	"\vwifi_status\x18\x1e \x01(\v2\x18.pwn4c.v1.WifiStatusDataH\x00R\n" +
+	"wifiStatus\x12G\n" +
+	"\x0fwifi_disconnect\x18\x1f \x01(\v2\x1c.pwn4c.v1.WifiDisconnectDataH\x00R\x0ewifiDisconnect\x121\n" +
+	"\aupgrade\x18  \x01(\v2\x15.pwn4c.v1.UpgradeDataH\x00R\aupgrade\x12G\n" +
+	"\x0fcritical_frames\x18! \x01(\v2\x1c.pwn4c.v1.CriticalFramesDataH\x00R\x0ecriticalFrames\x12Q\n" +
+	"\x13ack_critical_frames\x18\" \x01(\v2\x1f.pwn4c.v1.AckCriticalFramesDataH\x00R\x11ackCriticalFramesB\x06\n" +
+	"\x04data\"\x99\x01\n" +
+	"\x05Frame\x12-\n" +
+	"\arequest\x18\x01 \x01(\v2\x11.pwn4c.v1.RequestH\x00R\arequest\x120\n" +
+	"\bresponse\x18\x02 \x01(\v2\x12.pwn4c.v1.ResponseH\x00R\bresponse\x12'\n" +
+	"\x05event\x18\x03 \x01(\v2\x0f.pwn4c.v1.EventH\x00R\x05eventB\x06\n" +
+	"\x04body*A\n" +
+	"\x06Status\x12\x16\n" +
+	"\x12STATUS_UNSPECIFIED\x10\x00\x12\r\n" +
+	"\tSTATUS_OK\x10\x01\x12\x10\n" +
+	"\fSTATUS_ERROR\x10\x02B9Z7github.com/3lyly0/Pwn4C/internal/protocol/v1;protocolv1b\x06proto3"
 
 var (
 	file_pwn4c_v1_control_proto_rawDescOnce sync.Once
@@ -5384,117 +6060,151 @@ func file_pwn4c_v1_control_proto_rawDescGZIP() []byte {
 	return file_pwn4c_v1_control_proto_rawDescData
 }
 
-var file_pwn4c_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_pwn4c_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_pwn4c_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
 var file_pwn4c_v1_control_proto_goTypes = []any{
-	(*Request)(nil),                 // 0: pwn4c.v1.Request
-	(*Error)(nil),                   // 1: pwn4c.v1.Error
-	(*GetChallengeParams)(nil),      // 2: pwn4c.v1.GetChallengeParams
-	(*AuthParams)(nil),              // 3: pwn4c.v1.AuthParams
-	(*GetStatusParams)(nil),         // 4: pwn4c.v1.GetStatusParams
-	(*StartMonitorParams)(nil),      // 5: pwn4c.v1.StartMonitorParams
-	(*StopMonitorParams)(nil),       // 6: pwn4c.v1.StopMonitorParams
-	(*RestoreNormalParams)(nil),     // 7: pwn4c.v1.RestoreNormalParams
-	(*SetChannelParams)(nil),        // 8: pwn4c.v1.SetChannelParams
-	(*SetFilterParams)(nil),         // 9: pwn4c.v1.SetFilterParams
-	(*HopStartParams)(nil),          // 10: pwn4c.v1.HopStartParams
-	(*HopStopParams)(nil),           // 11: pwn4c.v1.HopStopParams
-	(*SendInjectionParams)(nil),     // 12: pwn4c.v1.SendInjectionParams
-	(*SetTxPowerParams)(nil),        // 13: pwn4c.v1.SetTxPowerParams
-	(*SetMacParams)(nil),            // 14: pwn4c.v1.SetMacParams
-	(*RebootParams)(nil),            // 15: pwn4c.v1.RebootParams
-	(*GetDiagnosticsParams)(nil),    // 16: pwn4c.v1.GetDiagnosticsParams
-	(*GetHandshakesParams)(nil),     // 17: pwn4c.v1.GetHandshakesParams
-	(*GetCriticalFramesParams)(nil), // 18: pwn4c.v1.GetCriticalFramesParams
-	(*AckCriticalFramesParams)(nil), // 19: pwn4c.v1.AckCriticalFramesParams
-	(*GetClientsParams)(nil),        // 20: pwn4c.v1.GetClientsParams
-	(*StartRogueApParams)(nil),      // 21: pwn4c.v1.StartRogueApParams
-	(*StopRogueApParams)(nil),       // 22: pwn4c.v1.StopRogueApParams
-	(*GetRogueApParams)(nil),        // 23: pwn4c.v1.GetRogueApParams
-	(*WifiScanParams)(nil),          // 24: pwn4c.v1.WifiScanParams
-	(*WifiConnectParams)(nil),       // 25: pwn4c.v1.WifiConnectParams
-	(*WifiStatusParams)(nil),        // 26: pwn4c.v1.WifiStatusParams
-	(*WifiDisconnectParams)(nil),    // 27: pwn4c.v1.WifiDisconnectParams
-	(*UpgradeParams)(nil),           // 28: pwn4c.v1.UpgradeParams
-	(*ChallengeData)(nil),           // 29: pwn4c.v1.ChallengeData
-	(*AuthData)(nil),                // 30: pwn4c.v1.AuthData
-	(*StatusData)(nil),              // 31: pwn4c.v1.StatusData
-	(*StartMonitorData)(nil),        // 32: pwn4c.v1.StartMonitorData
-	(*StopMonitorData)(nil),         // 33: pwn4c.v1.StopMonitorData
-	(*RestoreNormalData)(nil),       // 34: pwn4c.v1.RestoreNormalData
-	(*SetChannelData)(nil),          // 35: pwn4c.v1.SetChannelData
-	(*SetFilterData)(nil),           // 36: pwn4c.v1.SetFilterData
-	(*HopStartData)(nil),            // 37: pwn4c.v1.HopStartData
-	(*HopStopData)(nil),             // 38: pwn4c.v1.HopStopData
-	(*InjectionData)(nil),           // 39: pwn4c.v1.InjectionData
-	(*TxPowerData)(nil),             // 40: pwn4c.v1.TxPowerData
-	(*MacData)(nil),                 // 41: pwn4c.v1.MacData
-	(*RebootData)(nil),              // 42: pwn4c.v1.RebootData
-	(*DiagnosticsMemory)(nil),       // 43: pwn4c.v1.DiagnosticsMemory
-	(*DiagnosticsWireless)(nil),     // 44: pwn4c.v1.DiagnosticsWireless
-	(*DiagnosticsData)(nil),         // 45: pwn4c.v1.DiagnosticsData
-	(*Handshake)(nil),               // 46: pwn4c.v1.Handshake
-	(*HandshakesData)(nil),          // 47: pwn4c.v1.HandshakesData
-	(*CriticalFrame)(nil),           // 48: pwn4c.v1.CriticalFrame
-	(*CriticalFramesData)(nil),      // 49: pwn4c.v1.CriticalFramesData
-	(*AckCriticalFramesData)(nil),   // 50: pwn4c.v1.AckCriticalFramesData
-	(*CriticalFrameEvent)(nil),      // 51: pwn4c.v1.CriticalFrameEvent
-	(*Client)(nil),                  // 52: pwn4c.v1.Client
-	(*ClientsData)(nil),             // 53: pwn4c.v1.ClientsData
-	(*RogueApData)(nil),             // 54: pwn4c.v1.RogueApData
-	(*WirelessNetwork)(nil),         // 55: pwn4c.v1.WirelessNetwork
-	(*WifiScanData)(nil),            // 56: pwn4c.v1.WifiScanData
-	(*WifiConnectData)(nil),         // 57: pwn4c.v1.WifiConnectData
-	(*WifiStatusData)(nil),          // 58: pwn4c.v1.WifiStatusData
-	(*WifiDisconnectData)(nil),      // 59: pwn4c.v1.WifiDisconnectData
-	(*UpgradeData)(nil),             // 60: pwn4c.v1.UpgradeData
-	(*WifiConnectProgress)(nil),     // 61: pwn4c.v1.WifiConnectProgress
-	(*UpgradeProgress)(nil),         // 62: pwn4c.v1.UpgradeProgress
-	(*Event)(nil),                   // 63: pwn4c.v1.Event
-	(*BufferOverflowData)(nil),      // 64: pwn4c.v1.BufferOverflowData
+	(Status)(0),                     // 0: pwn4c.v1.Status
+	(*Request)(nil),                 // 1: pwn4c.v1.Request
+	(*Error)(nil),                   // 2: pwn4c.v1.Error
+	(*GetChallengeParams)(nil),      // 3: pwn4c.v1.GetChallengeParams
+	(*AuthParams)(nil),              // 4: pwn4c.v1.AuthParams
+	(*GetStatusParams)(nil),         // 5: pwn4c.v1.GetStatusParams
+	(*StartMonitorParams)(nil),      // 6: pwn4c.v1.StartMonitorParams
+	(*StopMonitorParams)(nil),       // 7: pwn4c.v1.StopMonitorParams
+	(*RestoreNormalParams)(nil),     // 8: pwn4c.v1.RestoreNormalParams
+	(*SetChannelParams)(nil),        // 9: pwn4c.v1.SetChannelParams
+	(*SetFilterParams)(nil),         // 10: pwn4c.v1.SetFilterParams
+	(*HopStartParams)(nil),          // 11: pwn4c.v1.HopStartParams
+	(*HopStopParams)(nil),           // 12: pwn4c.v1.HopStopParams
+	(*SendInjectionParams)(nil),     // 13: pwn4c.v1.SendInjectionParams
+	(*SetTxPowerParams)(nil),        // 14: pwn4c.v1.SetTxPowerParams
+	(*SetMacParams)(nil),            // 15: pwn4c.v1.SetMacParams
+	(*RebootParams)(nil),            // 16: pwn4c.v1.RebootParams
+	(*GetDiagnosticsParams)(nil),    // 17: pwn4c.v1.GetDiagnosticsParams
+	(*GetHandshakesParams)(nil),     // 18: pwn4c.v1.GetHandshakesParams
+	(*GetCriticalFramesParams)(nil), // 19: pwn4c.v1.GetCriticalFramesParams
+	(*AckCriticalFramesParams)(nil), // 20: pwn4c.v1.AckCriticalFramesParams
+	(*GetClientsParams)(nil),        // 21: pwn4c.v1.GetClientsParams
+	(*StartRogueApParams)(nil),      // 22: pwn4c.v1.StartRogueApParams
+	(*StopRogueApParams)(nil),       // 23: pwn4c.v1.StopRogueApParams
+	(*GetRogueApParams)(nil),        // 24: pwn4c.v1.GetRogueApParams
+	(*WifiScanParams)(nil),          // 25: pwn4c.v1.WifiScanParams
+	(*WifiConnectParams)(nil),       // 26: pwn4c.v1.WifiConnectParams
+	(*WifiStatusParams)(nil),        // 27: pwn4c.v1.WifiStatusParams
+	(*WifiDisconnectParams)(nil),    // 28: pwn4c.v1.WifiDisconnectParams
+	(*UpgradeParams)(nil),           // 29: pwn4c.v1.UpgradeParams
+	(*ChallengeData)(nil),           // 30: pwn4c.v1.ChallengeData
+	(*AuthData)(nil),                // 31: pwn4c.v1.AuthData
+	(*StatusData)(nil),              // 32: pwn4c.v1.StatusData
+	(*StartMonitorData)(nil),        // 33: pwn4c.v1.StartMonitorData
+	(*StopMonitorData)(nil),         // 34: pwn4c.v1.StopMonitorData
+	(*RestoreNormalData)(nil),       // 35: pwn4c.v1.RestoreNormalData
+	(*SetChannelData)(nil),          // 36: pwn4c.v1.SetChannelData
+	(*SetFilterData)(nil),           // 37: pwn4c.v1.SetFilterData
+	(*HopStartData)(nil),            // 38: pwn4c.v1.HopStartData
+	(*HopStopData)(nil),             // 39: pwn4c.v1.HopStopData
+	(*InjectionData)(nil),           // 40: pwn4c.v1.InjectionData
+	(*TxPowerData)(nil),             // 41: pwn4c.v1.TxPowerData
+	(*MacData)(nil),                 // 42: pwn4c.v1.MacData
+	(*RebootData)(nil),              // 43: pwn4c.v1.RebootData
+	(*DiagnosticsMemory)(nil),       // 44: pwn4c.v1.DiagnosticsMemory
+	(*DiagnosticsWireless)(nil),     // 45: pwn4c.v1.DiagnosticsWireless
+	(*DiagnosticsData)(nil),         // 46: pwn4c.v1.DiagnosticsData
+	(*Handshake)(nil),               // 47: pwn4c.v1.Handshake
+	(*HandshakesData)(nil),          // 48: pwn4c.v1.HandshakesData
+	(*CriticalFrame)(nil),           // 49: pwn4c.v1.CriticalFrame
+	(*CriticalFramesData)(nil),      // 50: pwn4c.v1.CriticalFramesData
+	(*AckCriticalFramesData)(nil),   // 51: pwn4c.v1.AckCriticalFramesData
+	(*CriticalFrameEvent)(nil),      // 52: pwn4c.v1.CriticalFrameEvent
+	(*Client)(nil),                  // 53: pwn4c.v1.Client
+	(*ClientsData)(nil),             // 54: pwn4c.v1.ClientsData
+	(*RogueApData)(nil),             // 55: pwn4c.v1.RogueApData
+	(*WirelessNetwork)(nil),         // 56: pwn4c.v1.WirelessNetwork
+	(*WifiScanData)(nil),            // 57: pwn4c.v1.WifiScanData
+	(*WifiConnectData)(nil),         // 58: pwn4c.v1.WifiConnectData
+	(*WifiStatusData)(nil),          // 59: pwn4c.v1.WifiStatusData
+	(*WifiDisconnectData)(nil),      // 60: pwn4c.v1.WifiDisconnectData
+	(*UpgradeData)(nil),             // 61: pwn4c.v1.UpgradeData
+	(*WifiConnectProgress)(nil),     // 62: pwn4c.v1.WifiConnectProgress
+	(*UpgradeProgress)(nil),         // 63: pwn4c.v1.UpgradeProgress
+	(*Event)(nil),                   // 64: pwn4c.v1.Event
+	(*BufferOverflowData)(nil),      // 65: pwn4c.v1.BufferOverflowData
+	(*Response)(nil),                // 66: pwn4c.v1.Response
+	(*Frame)(nil),                   // 67: pwn4c.v1.Frame
 }
 var file_pwn4c_v1_control_proto_depIdxs = []int32{
-	2,  // 0: pwn4c.v1.Request.get_challenge:type_name -> pwn4c.v1.GetChallengeParams
-	3,  // 1: pwn4c.v1.Request.auth:type_name -> pwn4c.v1.AuthParams
-	4,  // 2: pwn4c.v1.Request.get_status:type_name -> pwn4c.v1.GetStatusParams
-	5,  // 3: pwn4c.v1.Request.start_monitor:type_name -> pwn4c.v1.StartMonitorParams
-	6,  // 4: pwn4c.v1.Request.stop_monitor:type_name -> pwn4c.v1.StopMonitorParams
-	7,  // 5: pwn4c.v1.Request.restore_normal:type_name -> pwn4c.v1.RestoreNormalParams
-	8,  // 6: pwn4c.v1.Request.set_channel:type_name -> pwn4c.v1.SetChannelParams
-	9,  // 7: pwn4c.v1.Request.set_filter:type_name -> pwn4c.v1.SetFilterParams
-	10, // 8: pwn4c.v1.Request.hop_start:type_name -> pwn4c.v1.HopStartParams
-	11, // 9: pwn4c.v1.Request.hop_stop:type_name -> pwn4c.v1.HopStopParams
-	12, // 10: pwn4c.v1.Request.send_injection:type_name -> pwn4c.v1.SendInjectionParams
-	13, // 11: pwn4c.v1.Request.set_tx_power:type_name -> pwn4c.v1.SetTxPowerParams
-	14, // 12: pwn4c.v1.Request.set_mac:type_name -> pwn4c.v1.SetMacParams
-	15, // 13: pwn4c.v1.Request.reboot:type_name -> pwn4c.v1.RebootParams
-	16, // 14: pwn4c.v1.Request.get_diagnostics:type_name -> pwn4c.v1.GetDiagnosticsParams
-	17, // 15: pwn4c.v1.Request.get_handshakes:type_name -> pwn4c.v1.GetHandshakesParams
-	20, // 16: pwn4c.v1.Request.get_clients:type_name -> pwn4c.v1.GetClientsParams
-	21, // 17: pwn4c.v1.Request.start_rogue_ap:type_name -> pwn4c.v1.StartRogueApParams
-	22, // 18: pwn4c.v1.Request.stop_rogue_ap:type_name -> pwn4c.v1.StopRogueApParams
-	23, // 19: pwn4c.v1.Request.get_rogue_ap:type_name -> pwn4c.v1.GetRogueApParams
-	24, // 20: pwn4c.v1.Request.wifi_scan:type_name -> pwn4c.v1.WifiScanParams
-	25, // 21: pwn4c.v1.Request.wifi_connect:type_name -> pwn4c.v1.WifiConnectParams
-	26, // 22: pwn4c.v1.Request.wifi_status:type_name -> pwn4c.v1.WifiStatusParams
-	27, // 23: pwn4c.v1.Request.wifi_disconnect:type_name -> pwn4c.v1.WifiDisconnectParams
-	28, // 24: pwn4c.v1.Request.upgrade:type_name -> pwn4c.v1.UpgradeParams
-	18, // 25: pwn4c.v1.Request.get_critical_frames:type_name -> pwn4c.v1.GetCriticalFramesParams
-	19, // 26: pwn4c.v1.Request.ack_critical_frames:type_name -> pwn4c.v1.AckCriticalFramesParams
-	43, // 27: pwn4c.v1.DiagnosticsData.memory:type_name -> pwn4c.v1.DiagnosticsMemory
-	44, // 28: pwn4c.v1.DiagnosticsData.wireless:type_name -> pwn4c.v1.DiagnosticsWireless
-	46, // 29: pwn4c.v1.HandshakesData.handshakes:type_name -> pwn4c.v1.Handshake
-	48, // 30: pwn4c.v1.CriticalFramesData.frames:type_name -> pwn4c.v1.CriticalFrame
-	52, // 31: pwn4c.v1.ClientsData.clients:type_name -> pwn4c.v1.Client
-	55, // 32: pwn4c.v1.WifiScanData.networks:type_name -> pwn4c.v1.WirelessNetwork
-	64, // 33: pwn4c.v1.Event.buffer_overflow:type_name -> pwn4c.v1.BufferOverflowData
-	61, // 34: pwn4c.v1.Event.wifi_connect_progress:type_name -> pwn4c.v1.WifiConnectProgress
-	62, // 35: pwn4c.v1.Event.upgrade_progress:type_name -> pwn4c.v1.UpgradeProgress
-	51, // 36: pwn4c.v1.Event.critical_frame:type_name -> pwn4c.v1.CriticalFrameEvent
-	37, // [37:37] is the sub-list for method output_type
-	37, // [37:37] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	3,  // 0: pwn4c.v1.Request.get_challenge:type_name -> pwn4c.v1.GetChallengeParams
+	4,  // 1: pwn4c.v1.Request.auth:type_name -> pwn4c.v1.AuthParams
+	5,  // 2: pwn4c.v1.Request.get_status:type_name -> pwn4c.v1.GetStatusParams
+	6,  // 3: pwn4c.v1.Request.start_monitor:type_name -> pwn4c.v1.StartMonitorParams
+	7,  // 4: pwn4c.v1.Request.stop_monitor:type_name -> pwn4c.v1.StopMonitorParams
+	8,  // 5: pwn4c.v1.Request.restore_normal:type_name -> pwn4c.v1.RestoreNormalParams
+	9,  // 6: pwn4c.v1.Request.set_channel:type_name -> pwn4c.v1.SetChannelParams
+	10, // 7: pwn4c.v1.Request.set_filter:type_name -> pwn4c.v1.SetFilterParams
+	11, // 8: pwn4c.v1.Request.hop_start:type_name -> pwn4c.v1.HopStartParams
+	12, // 9: pwn4c.v1.Request.hop_stop:type_name -> pwn4c.v1.HopStopParams
+	13, // 10: pwn4c.v1.Request.send_injection:type_name -> pwn4c.v1.SendInjectionParams
+	14, // 11: pwn4c.v1.Request.set_tx_power:type_name -> pwn4c.v1.SetTxPowerParams
+	15, // 12: pwn4c.v1.Request.set_mac:type_name -> pwn4c.v1.SetMacParams
+	16, // 13: pwn4c.v1.Request.reboot:type_name -> pwn4c.v1.RebootParams
+	17, // 14: pwn4c.v1.Request.get_diagnostics:type_name -> pwn4c.v1.GetDiagnosticsParams
+	18, // 15: pwn4c.v1.Request.get_handshakes:type_name -> pwn4c.v1.GetHandshakesParams
+	21, // 16: pwn4c.v1.Request.get_clients:type_name -> pwn4c.v1.GetClientsParams
+	22, // 17: pwn4c.v1.Request.start_rogue_ap:type_name -> pwn4c.v1.StartRogueApParams
+	23, // 18: pwn4c.v1.Request.stop_rogue_ap:type_name -> pwn4c.v1.StopRogueApParams
+	24, // 19: pwn4c.v1.Request.get_rogue_ap:type_name -> pwn4c.v1.GetRogueApParams
+	25, // 20: pwn4c.v1.Request.wifi_scan:type_name -> pwn4c.v1.WifiScanParams
+	26, // 21: pwn4c.v1.Request.wifi_connect:type_name -> pwn4c.v1.WifiConnectParams
+	27, // 22: pwn4c.v1.Request.wifi_status:type_name -> pwn4c.v1.WifiStatusParams
+	28, // 23: pwn4c.v1.Request.wifi_disconnect:type_name -> pwn4c.v1.WifiDisconnectParams
+	29, // 24: pwn4c.v1.Request.upgrade:type_name -> pwn4c.v1.UpgradeParams
+	19, // 25: pwn4c.v1.Request.get_critical_frames:type_name -> pwn4c.v1.GetCriticalFramesParams
+	20, // 26: pwn4c.v1.Request.ack_critical_frames:type_name -> pwn4c.v1.AckCriticalFramesParams
+	44, // 27: pwn4c.v1.DiagnosticsData.memory:type_name -> pwn4c.v1.DiagnosticsMemory
+	45, // 28: pwn4c.v1.DiagnosticsData.wireless:type_name -> pwn4c.v1.DiagnosticsWireless
+	47, // 29: pwn4c.v1.HandshakesData.handshakes:type_name -> pwn4c.v1.Handshake
+	49, // 30: pwn4c.v1.CriticalFramesData.frames:type_name -> pwn4c.v1.CriticalFrame
+	53, // 31: pwn4c.v1.ClientsData.clients:type_name -> pwn4c.v1.Client
+	56, // 32: pwn4c.v1.WifiScanData.networks:type_name -> pwn4c.v1.WirelessNetwork
+	65, // 33: pwn4c.v1.Event.buffer_overflow:type_name -> pwn4c.v1.BufferOverflowData
+	62, // 34: pwn4c.v1.Event.wifi_connect_progress:type_name -> pwn4c.v1.WifiConnectProgress
+	63, // 35: pwn4c.v1.Event.upgrade_progress:type_name -> pwn4c.v1.UpgradeProgress
+	52, // 36: pwn4c.v1.Event.critical_frame:type_name -> pwn4c.v1.CriticalFrameEvent
+	0,  // 37: pwn4c.v1.Response.status:type_name -> pwn4c.v1.Status
+	2,  // 38: pwn4c.v1.Response.error:type_name -> pwn4c.v1.Error
+	30, // 39: pwn4c.v1.Response.challenge:type_name -> pwn4c.v1.ChallengeData
+	31, // 40: pwn4c.v1.Response.auth:type_name -> pwn4c.v1.AuthData
+	32, // 41: pwn4c.v1.Response.status_data:type_name -> pwn4c.v1.StatusData
+	33, // 42: pwn4c.v1.Response.start_monitor:type_name -> pwn4c.v1.StartMonitorData
+	34, // 43: pwn4c.v1.Response.stop_monitor:type_name -> pwn4c.v1.StopMonitorData
+	35, // 44: pwn4c.v1.Response.restore_normal:type_name -> pwn4c.v1.RestoreNormalData
+	36, // 45: pwn4c.v1.Response.set_channel:type_name -> pwn4c.v1.SetChannelData
+	37, // 46: pwn4c.v1.Response.set_filter:type_name -> pwn4c.v1.SetFilterData
+	38, // 47: pwn4c.v1.Response.hop_start:type_name -> pwn4c.v1.HopStartData
+	39, // 48: pwn4c.v1.Response.hop_stop:type_name -> pwn4c.v1.HopStopData
+	40, // 49: pwn4c.v1.Response.injection:type_name -> pwn4c.v1.InjectionData
+	41, // 50: pwn4c.v1.Response.tx_power:type_name -> pwn4c.v1.TxPowerData
+	42, // 51: pwn4c.v1.Response.mac:type_name -> pwn4c.v1.MacData
+	43, // 52: pwn4c.v1.Response.reboot:type_name -> pwn4c.v1.RebootData
+	46, // 53: pwn4c.v1.Response.diagnostics:type_name -> pwn4c.v1.DiagnosticsData
+	48, // 54: pwn4c.v1.Response.handshakes:type_name -> pwn4c.v1.HandshakesData
+	54, // 55: pwn4c.v1.Response.clients:type_name -> pwn4c.v1.ClientsData
+	55, // 56: pwn4c.v1.Response.rogue_ap:type_name -> pwn4c.v1.RogueApData
+	57, // 57: pwn4c.v1.Response.wifi_scan:type_name -> pwn4c.v1.WifiScanData
+	58, // 58: pwn4c.v1.Response.wifi_connect:type_name -> pwn4c.v1.WifiConnectData
+	59, // 59: pwn4c.v1.Response.wifi_status:type_name -> pwn4c.v1.WifiStatusData
+	60, // 60: pwn4c.v1.Response.wifi_disconnect:type_name -> pwn4c.v1.WifiDisconnectData
+	61, // 61: pwn4c.v1.Response.upgrade:type_name -> pwn4c.v1.UpgradeData
+	50, // 62: pwn4c.v1.Response.critical_frames:type_name -> pwn4c.v1.CriticalFramesData
+	51, // 63: pwn4c.v1.Response.ack_critical_frames:type_name -> pwn4c.v1.AckCriticalFramesData
+	1,  // 64: pwn4c.v1.Frame.request:type_name -> pwn4c.v1.Request
+	66, // 65: pwn4c.v1.Frame.response:type_name -> pwn4c.v1.Response
+	64, // 66: pwn4c.v1.Frame.event:type_name -> pwn4c.v1.Event
+	67, // [67:67] is the sub-list for method output_type
+	67, // [67:67] is the sub-list for method input_type
+	67, // [67:67] is the sub-list for extension type_name
+	67, // [67:67] is the sub-list for extension extendee
+	0,  // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_pwn4c_v1_control_proto_init() }
@@ -5554,18 +6264,51 @@ func file_pwn4c_v1_control_proto_init() {
 		(*Event_UpgradeProgress)(nil),
 		(*Event_CriticalFrame)(nil),
 	}
+	file_pwn4c_v1_control_proto_msgTypes[65].OneofWrappers = []any{
+		(*Response_Challenge)(nil),
+		(*Response_Auth)(nil),
+		(*Response_StatusData)(nil),
+		(*Response_StartMonitor)(nil),
+		(*Response_StopMonitor)(nil),
+		(*Response_RestoreNormal)(nil),
+		(*Response_SetChannel)(nil),
+		(*Response_SetFilter)(nil),
+		(*Response_HopStart)(nil),
+		(*Response_HopStop)(nil),
+		(*Response_Injection)(nil),
+		(*Response_TxPower)(nil),
+		(*Response_Mac)(nil),
+		(*Response_Reboot)(nil),
+		(*Response_Diagnostics)(nil),
+		(*Response_Handshakes)(nil),
+		(*Response_Clients)(nil),
+		(*Response_RogueAp)(nil),
+		(*Response_WifiScan)(nil),
+		(*Response_WifiConnect)(nil),
+		(*Response_WifiStatus)(nil),
+		(*Response_WifiDisconnect)(nil),
+		(*Response_Upgrade)(nil),
+		(*Response_CriticalFrames)(nil),
+		(*Response_AckCriticalFrames)(nil),
+	}
+	file_pwn4c_v1_control_proto_msgTypes[66].OneofWrappers = []any{
+		(*Frame_Request)(nil),
+		(*Frame_Response)(nil),
+		(*Frame_Event)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pwn4c_v1_control_proto_rawDesc), len(file_pwn4c_v1_control_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   65,
+			NumEnums:      1,
+			NumMessages:   67,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_pwn4c_v1_control_proto_goTypes,
 		DependencyIndexes: file_pwn4c_v1_control_proto_depIdxs,
+		EnumInfos:         file_pwn4c_v1_control_proto_enumTypes,
 		MessageInfos:      file_pwn4c_v1_control_proto_msgTypes,
 	}.Build()
 	File_pwn4c_v1_control_proto = out.File

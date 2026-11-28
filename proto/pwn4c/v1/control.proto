@@ -4,29 +4,20 @@ package pwn4c.v1;
 
 option go_package = "github.com/3lyly0/Pwn4C/internal/protocol/v1;protocolv1";
 
-// Phase 3 schema for the control connection on TCP :4444.
+// Control connection on TCP :4444.
 //
-// The socket still carries one JSON object per line. Do not protojson-marshal
-// Request, and do not protojson-marshal an envelope. The codec writes
-// {"id","command","params"} with encoding/json and protojson-encodes only the
-// selected params message (UseProtoNames, so keys stay the proto names).
-// A nil optional field is omitted. A set optional field is emitted, including
-// false, 0, and "". An empty params object is omitted; the daemon treats that
-// the same as {}.
+// Until Phase 7 Task 5 the live socket is still one JSON object per line.
+// Task 5 switches the socket to Wire v2 and deletes that sentence.
 //
-// Response messages describe the daemon's "data" object. The live client still
-// decodes that object with encoding/json into the structs in internal/drone.
-// PROTO_VERSION stays 1. UDP :5555 is not in this file.
-//
-// WIFI_CONNECT_PROGRESS and UPGRADE_PROGRESS are snprintf'd by the daemon
-// as {"id":null,"event","data"} lines, same as BUFFER_OVERFLOW. Do not
-// protojson-marshal Event. PROTO_VERSION stays 1.
-//
-// GET_CRITICAL_FRAMES, ACK_CRITICAL_FRAMES, and CRITICAL_FRAME are
-// snprintf'd NDJSON. CRITICAL_FRAME uses {"id":null,"event","data"}, same
-// as BUFFER_OVERFLOW. Do not protojson-marshal Event. PROTO_VERSION stays 1.
+// Wire v2 frame: 4-byte big-endian uint32 length N, then N bytes of Frame.
+// N == 0 or N > 16384 is rejected. The client sends Frame.request.
+// The daemon sends Frame.response or Frame.event.
+// Request.params field numbers 1-27 and Event.data field numbers 10-13
+// are frozen. Request.id is field 28.
+// UDP :5555 is not in this file. UDP :4440 discovery is not in this file.
 
 message Request {
+  string id = 28;
   oneof params {
     GetChallengeParams get_challenge = 1;
     AuthParams auth = 2;
@@ -456,4 +447,51 @@ message BufferOverflowData {
   uint32 buffer_size_bytes = 1;
   int32 channel = 2;
   uint64 dropped_frames = 3;
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_OK = 1;
+  STATUS_ERROR = 2;
+}
+
+message Response {
+  string id = 1;
+  Status status = 2;
+  Error error = 3;
+  oneof data {
+    ChallengeData challenge = 10;
+    AuthData auth = 11;
+    StatusData status_data = 12;
+    StartMonitorData start_monitor = 13;
+    StopMonitorData stop_monitor = 14;
+    RestoreNormalData restore_normal = 15;
+    SetChannelData set_channel = 16;
+    SetFilterData set_filter = 17;
+    HopStartData hop_start = 18;
+    HopStopData hop_stop = 19;
+    InjectionData injection = 20;
+    TxPowerData tx_power = 21;
+    MacData mac = 22;
+    RebootData reboot = 23;
+    DiagnosticsData diagnostics = 24;
+    HandshakesData handshakes = 25;
+    ClientsData clients = 26;
+    RogueApData rogue_ap = 27;
+    WifiScanData wifi_scan = 28;
+    WifiConnectData wifi_connect = 29;
+    WifiStatusData wifi_status = 30;
+    WifiDisconnectData wifi_disconnect = 31;
+    UpgradeData upgrade = 32;
+    CriticalFramesData critical_frames = 33;
+    AckCriticalFramesData ack_critical_frames = 34;
+  }
+}
+
+message Frame {
+  oneof body {
+    Request request = 1;
+    Response response = 2;
+    Event event = 3;
+  }
 }

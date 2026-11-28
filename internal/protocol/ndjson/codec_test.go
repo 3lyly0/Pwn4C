@@ -323,3 +323,61 @@ func TestCriticalFrameSchema(t *testing.T) {
 		t.Fatal("CriticalFrameEvent field numbers")
 	}
 }
+
+func TestWireV2Schema(t *testing.T) {
+	frame := (&protocolv1.Frame{}).ProtoReflect().Descriptor()
+	body := frame.Oneofs().ByName("body")
+	if body == nil {
+		t.Fatal("Frame.body oneof missing")
+	}
+	if body.Fields().ByName("request").Number() != 1 ||
+		body.Fields().ByName("response").Number() != 2 ||
+		body.Fields().ByName("event").Number() != 3 {
+		t.Fatal("Frame.body field numbers")
+	}
+	req := (&protocolv1.Request{}).ProtoReflect().Descriptor()
+	if req.Fields().ByName("id").Number() != 28 {
+		t.Fatal("Request.id")
+	}
+	params := req.Oneofs().ByName("params")
+	if params.Fields().ByName("get_challenge").Number() != 1 ||
+		params.Fields().ByName("ack_critical_frames").Number() != 27 ||
+		params.Fields().ByName("upgrade").Number() != 25 {
+		t.Fatal("Request.params renumbered")
+	}
+	resp := (&protocolv1.Response{}).ProtoReflect().Descriptor()
+	if resp.Fields().ByName("id").Number() != 1 ||
+		resp.Fields().ByName("status").Number() != 2 ||
+		resp.Fields().ByName("error").Number() != 3 {
+		t.Fatal("Response header fields")
+	}
+	data := resp.Oneofs().ByName("data")
+	want := []struct {
+		name   protoreflect.Name
+		number protoreflect.FieldNumber
+	}{
+		{"challenge", 10}, {"auth", 11}, {"status_data", 12},
+		{"start_monitor", 13}, {"stop_monitor", 14}, {"restore_normal", 15},
+		{"set_channel", 16}, {"set_filter", 17}, {"hop_start", 18},
+		{"hop_stop", 19}, {"injection", 20}, {"tx_power", 21},
+		{"mac", 22}, {"reboot", 23}, {"diagnostics", 24},
+		{"handshakes", 25}, {"clients", 26}, {"rogue_ap", 27},
+		{"wifi_scan", 28}, {"wifi_connect", 29}, {"wifi_status", 30},
+		{"wifi_disconnect", 31}, {"upgrade", 32}, {"critical_frames", 33},
+		{"ack_critical_frames", 34},
+	}
+	for _, w := range want {
+		f := data.Fields().ByName(w.name)
+		if f == nil || f.Number() != w.number {
+			t.Fatalf("Response.data.%s", w.name)
+		}
+	}
+	ev := (&protocolv1.Event{}).ProtoReflect().Descriptor().Oneofs().ByName("data")
+	if ev.Fields().ByName("buffer_overflow").Number() != 10 ||
+		ev.Fields().ByName("critical_frame").Number() != 13 {
+		t.Fatal("Event.data renumbered")
+	}
+	if protocolv1.Status_STATUS_OK != 1 || protocolv1.Status_STATUS_ERROR != 2 {
+		t.Fatal("Status enum")
+	}
+}
