@@ -303,7 +303,9 @@ int radio_exit_monitor(daemon_t *d)
 #ifndef USE_IW_FALLBACK
     (void)nl80211_set_type(d, NL80211_IFTYPE_STATION);
 #endif
-    (void)iw_run("iw dev %s set type managed 2>/dev/null; true", d->wlan_iface);
+    /* Fallback: set type managed via argv (no shell) */
+    char *args_managed[] = {"iw", "dev", d->wlan_iface, "set", "type", "managed", NULL};
+    (void)iw_run_argv(args_managed);
 
     /* Default: leave DOWN */
     d->radio_mode = RADIO_DOWN;
