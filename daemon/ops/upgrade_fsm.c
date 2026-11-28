@@ -248,7 +248,7 @@ static void up_tick_mock(daemon_t *d)
 
 static int spawn_fetch(char *argv0)
 {
-    char *argv[] = {argv0, "-q", "-O", UPGRADE_TMP_PATH, u.url, NULL};
+    char *argv[] = {argv0, "-q", "-O", UPGRADE_TMP_PATH, "--", u.url, NULL};
     (void)unlink(UPGRADE_TMP_PATH);
     if (util_spawn_argv(&u.child, argv, false) != 0) {
         return -1;

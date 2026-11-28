@@ -94,6 +94,8 @@ int ctrl_accept(daemon_t *d)
         return -1;
     }
 
+    (void)fcntl(cfd, F_SETFD, FD_CLOEXEC);
+
     if (d->ctrl_client_fd >= 0) {
         util_log("ctrl", "new connection displacing stale client (fd=%d)",
                  d->ctrl_client_fd);

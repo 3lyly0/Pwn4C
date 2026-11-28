@@ -111,6 +111,12 @@ int util_spawn_argv(util_child_t *ch, char *const argv[], bool capture_stdout)
         util_log("exec", "pipe: %s", strerror(errno));
         return -1;
     }
+    if (capture_stdout) {
+        /* Keep unrelated children from inheriting the pipe ends. The dup2 in
+         * the child clears CLOEXEC on fd 1, so stdout still reaches us. */
+        (void)fcntl(pipes[0], F_SETFD, FD_CLOEXEC);
+        (void)fcntl(pipes[1], F_SETFD, FD_CLOEXEC);
+    }
 
     pid = fork();
     if (pid < 0) {
