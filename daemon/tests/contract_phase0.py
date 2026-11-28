@@ -169,7 +169,7 @@ def hot_path_purity():
     """Verify that hot-path C files do not contain sh -c, system(, popen(, or util_run_cmd."""
     hot_files = glob.glob(os.path.join(ROOT, "radio", "*.c"))
     hot_files += glob.glob(os.path.join(ROOT, "ops", "*.c"))
-    hot_files += glob.glob(os.path.join(ROOT, "capture", "*.c"))
+    hot_files.append(os.path.join(ROOT, "capture.c"))
     hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_monitor.c"))
     hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_inject.c"))
     hot_files += glob.glob(os.path.join(ROOT, "control", "handlers_radio.c"))
