@@ -408,6 +408,49 @@ cev = events_until_terminal("WIFI_CONNECT_PROGRESS")
 assert cev[-1]["state"] == "cancelled" and cev[-1]["terminal"] is True and cev[-1]["ok"] is False, cev
 print("    [assert WIFI_DISCONNECT cancels an in-flight connect: PASS]")
 
+bad_url = cmd_until({"id": "cmd-up-bad", "command": "UPGRADE",
+                     "params": {"url": "ftp://x", "sha256": "ab" * 32, "size": 524288}})
+assert bad_url["status"] == "error" and bad_url["error"]["code"] == "INVALID_PARAMS", bad_url
+print("    [assert UPGRADE bad url: PASS]")
+
+t1 = time.time()
+uacc = cmd_until({"id": "cmd-up-ok", "command": "UPGRADE", "params": {
+    "url": "http://127.0.0.1/mock.bin", "sha256": "ab" * 32, "size": 524288}})
+assert uacc["status"] == "ok" and uacc["data"]["accepted"] is True, uacc
+assert uacc["data"]["op"] == "upgrade" and uacc["data"]["rebooting"] is False, uacc
+assert uacc["data"]["mock"] is True and uacc["data"]["op_id"] >= 1, uacc
+ust = cmd_until({"id": "cmd-up-stat", "command": "GET_STATUS", "params": {}})
+assert ust["status"] == "ok", ust
+assert time.time() - t1 < 2.0, time.time() - t1
+print("    [assert UPGRADE accepted and GET_STATUS did not wait: PASS]")
+
+uev = events_until_terminal("UPGRADE_PROGRESS")
+assert uev[0]["state"] == "downloading", uev
+assert any(e["state"] == "verifying" for e in uev), uev
+ulast = uev[-1]
+assert ulast["terminal"] is True and ulast["ok"] is True and ulast["state"] == "rebooting", ulast
+assert ulast["rebooting"] is True and ulast["progress_pct"] == 100, ulast
+assert ulast["op_id"] == uacc["data"]["op_id"] and ulast["bytes_total"] == 524288, ulast
+assert ulast["mock"] is True, ulast
+print("    [assert UPGRADE_PROGRESS reaches rebooting: PASS]")
+
+ufail = cmd_until({"id": "cmd-up-fail", "command": "UPGRADE", "params": {
+    "url": "http://127.0.0.1/fail.bin", "sha256": "ab" * 32, "size": 524288}})
+assert ufail["data"]["accepted"] is True, ufail
+fup = events_until_terminal("UPGRADE_PROGRESS")
+assert fup[-1]["terminal"] is True and fup[-1]["ok"] is False, fup
+assert fup[-1]["error_code"] == "UPGRADE_DOWNLOAD_FAILED", fup
+print("    [assert mock /fail.bin upgrade terminal error: PASS]")
+
+hold = cmd_until({"id": "cmd-up-hold", "command": "WIFI_CONNECT", "params": {
+    "ssid": "mock-uplink", "psk": "12345678", "share": False}})
+assert hold["data"]["accepted"] is True, hold
+both = cmd_until({"id": "cmd-up-both", "command": "UPGRADE", "params": {
+    "url": "http://127.0.0.1/mock.bin", "sha256": "ab" * 32, "size": 524288}})
+assert both["status"] == "error" and both["error"]["code"] == "ALREADY_RUNNING", both
+events_until_terminal("WIFI_CONNECT_PROGRESS")
+print("    [assert UPGRADE during WIFI_CONNECT is ALREADY_RUNNING: PASS]")
+
 ctrl.close()
 udp.close()
 PYEOF

@@ -145,7 +145,7 @@ int sta_fsm_start(daemon_t *d, const char *id, const char *ssid, const char *psk
     char data[320];
     char essid[96];
 
-    if (sta_fsm_busy()) {
+    if (sta_fsm_busy() || upgrade_fsm_busy()) {
         op_send_error(d, id, "ALREADY_RUNNING",
                       "a wifi or upgrade operation is already in progress");
         return -1;

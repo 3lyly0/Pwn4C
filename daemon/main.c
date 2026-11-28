@@ -273,7 +273,7 @@ int main(int argc, char *argv[])
                 int tx_ms = (diff_ms < 1) ? 1 : (int)diff_ms;
                 if (budget_ms < 0 || tx_ms < budget_ms) { budget_ms = tx_ms; }
             }
-            if (sta_fsm_busy()) {
+            if (sta_fsm_busy() || upgrade_fsm_busy()) {
                 int op_ms = 100;
                 if (g_daemon.mock_mode) {
                     op_ms = g_daemon.mock_op_step_ms > 0 ? g_daemon.mock_op_step_ms : 1;
@@ -415,12 +415,14 @@ int main(int argc, char *argv[])
         }
 
         sta_fsm_tick(&g_daemon);
+        upgrade_fsm_tick(&g_daemon);
     }
 
     /* ── Shutdown ───────────────────────────────────────────────────────── */
     util_log("main", "SIGTERM received — shutting down");
 
     sta_fsm_abort(&g_daemon, false);
+    upgrade_fsm_abort(&g_daemon, false);
     ctrl_teardown_monitor(&g_daemon);
 
     if (g_daemon.ctrl_client_fd >= 0) { close(g_daemon.ctrl_client_fd); }

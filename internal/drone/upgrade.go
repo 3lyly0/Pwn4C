@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -17,11 +18,13 @@ import (
 
 // Upgrade issues the UPGRADE command: the drone downloads the image from
 // imageURL (a temporary HTTP server on the host), verifies size and SHA-256
-// and flashes it with sysupgrade. The drone reboots when the response has
-// been delivered — the connection drops right after.
-func (c *ControlClient) Upgrade(ctx context.Context, imageURL string, sizeBytes int64, sha256Hex string) error {
+// and flashes it with sysupgrade. The call returns when the download is
+// accepted; WaitUpgrade returns when the image is verified and sysupgrade has
+// been spawned, or when verify fails. The image HTTP server must stay up until
+// WaitUpgrade returns.
+func (c *ControlClient) Upgrade(ctx context.Context, imageURL string, sizeBytes int64, sha256Hex string) (AcceptedOp, error) {
 	if sizeBytes > int64(^uint32(0)>>1) || sizeBytes < int64(-1<<31) {
-		return fmt.Errorf("image size %d out of int32 range", sizeBytes)
+		return AcceptedOp{}, fmt.Errorf("image size %d out of int32 range", sizeBytes)
 	}
 	size := int32(sizeBytes)
 	url, sum := imageURL, sha256Hex
@@ -33,9 +36,53 @@ func (c *ControlClient) Upgrade(ctx context.Context, imageURL string, sizeBytes 
 		}},
 	})
 	if err != nil {
-		return err
+		return AcceptedOp{}, err
 	}
-	return okOrError(resp, "UPGRADE")
+	return acceptedOp(resp, "UPGRADE")
+}
+
+// UpgradeProgress is one UPGRADE_PROGRESS event pushed by the daemon while the
+// download, verify and flash stages run. Terminal reports the last event.
+type UpgradeProgress struct {
+	BytesDone   int32  `json:"bytes_done"`
+	BytesTotal  int32  `json:"bytes_total"`
+	ErrorCode   string `json:"error_code"`
+	Message     string `json:"message"`
+	Mock        bool   `json:"mock"`
+	OK          bool   `json:"ok"`
+	OpID        int32  `json:"op_id"`
+	ProgressPct int32  `json:"progress_pct"`
+	Rebooting   bool   `json:"rebooting"`
+	State       string `json:"state"`
+	Terminal    bool   `json:"terminal"`
+}
+
+// WaitUpgrade consumes UPGRADE_PROGRESS events until the terminal one. A
+// cancelled context closes the control socket, matching the daemon contract
+// that a dropped client does not abort the operation.
+func (c *ControlClient) WaitUpgrade(ctx context.Context, opID int32, onProgress func(UpgradeProgress)) error {
+	return c.waitTerminal(ctx, "UPGRADE_PROGRESS", func(raw json.RawMessage) (bool, error) {
+		var p UpgradeProgress
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return false, fmt.Errorf("UPGRADE_PROGRESS: %w", err)
+		}
+		if p.OpID != opID {
+			return false, nil
+		}
+		if onProgress != nil {
+			onProgress(p)
+		}
+		if !p.Terminal {
+			return false, nil
+		}
+		if p.OK {
+			return true, nil
+		}
+		if p.ErrorCode != "" {
+			return true, fmt.Errorf("%s: %s", p.ErrorCode, p.Message)
+		}
+		return true, fmt.Errorf("UPGRADE_PROGRESS: %s", p.State)
+	})
 }
 
 // ComputeImageMeta returns the size and SHA-256 of a local sysupgrade image.

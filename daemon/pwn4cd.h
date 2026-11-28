@@ -545,6 +545,13 @@ void  sta_fsm_tick(daemon_t *d);
 void  sta_fsm_abort(daemon_t *d, bool notify);
 bool  sta_fsm_busy(void);
 
+/* ops/upgrade_fsm.c — non-blocking UPGRADE */
+int   upgrade_fsm_start(daemon_t *d, const char *id,
+                        const char *url, const char *sha256, int size);
+void  upgrade_fsm_tick(daemon_t *d);
+void  upgrade_fsm_abort(daemon_t *d, bool notify);
+bool  upgrade_fsm_busy(void);
+
 uint32_t op_alloc_id(daemon_t *d);
 
 /* rogue_ap.c — evil twin: hostapd on a dedicated __ap vif (START_ROGUE_AP) */
@@ -579,5 +586,8 @@ typedef struct {
 
 int mock_wifi_connect_step(daemon_t *d, int *mock_step, int64_t *last_ms,
                            bool share, bool fail, mock_op_step_t *out);
+
+int mock_upgrade_step(daemon_t *d, int *mock_step, int64_t *last_ms,
+                      int bytes_total, bool fail, mock_op_step_t *out);
 
 #endif /* PWN4CD_H */

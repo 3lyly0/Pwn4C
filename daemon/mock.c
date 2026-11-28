@@ -159,6 +159,68 @@ int mock_wifi_connect_step(daemon_t *d, int *mock_step, int64_t *last_ms,
     return 1;
 }
 
+int mock_upgrade_step(daemon_t *d, int *mock_step, int64_t *last_ms,
+                      int bytes_total, bool fail, mock_op_step_t *out)
+{
+    int step;
+    int total = bytes_total > 0 ? bytes_total : 1;
+
+    if (!d || !mock_step || !last_ms || !out) {
+        return 0;
+    }
+    if (!mock_gap_ready(d, last_ms)) {
+        return 0;
+    }
+    step = *mock_step + 1;
+    memset(out, 0, sizeof(*out));
+    out->error_code = "";
+    out->message = "";
+    out->bytes_total = total;
+    out->state = "downloading";
+
+    if (fail && step >= 2) {
+        out->state = "failed";
+        out->progress_pct = 25;
+        out->bytes_done = total / 4;
+        out->terminal = true;
+        out->ok = false;
+        out->error_code = "UPGRADE_DOWNLOAD_FAILED";
+        out->message = "Could not download the image from the host";
+        *mock_step = step;
+        return 1;
+    }
+
+    switch (step) {
+    case 1:
+        out->progress_pct = 25;
+        out->bytes_done = total / 4;
+        break;
+    case 2:
+        out->progress_pct = 50;
+        out->bytes_done = total / 2;
+        break;
+    case 3:
+        out->progress_pct = 75;
+        out->bytes_done = (total * 3) / 4;
+        break;
+    case 4:
+        out->state = "verifying";
+        out->progress_pct = 85;
+        out->bytes_done = total;
+        break;
+    default:
+        out->state = "rebooting";
+        out->progress_pct = 100;
+        out->bytes_done = total;
+        out->terminal = true;
+        out->ok = true;
+        out->rebooting = true;
+        break;
+    }
+    *mock_step = step;
+    return 1;
+}
+
 /*
  * mock_scan_json — Canned WIFI_SCAN result used by the e2e tests and by the
  * host CLI smoke tests. Includes one hidden network with a known advertised
