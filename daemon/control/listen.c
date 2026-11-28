@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <time.h>
+#include <poll.h>
 
 #include "control/internal.h"
 
@@ -223,7 +224,40 @@ void ctrl_send(daemon_t *d, const uint8_t *bytes, size_t len)
 
 void ctrl_flush_all(daemon_t *d)
 {
-    (void)d;
+    struct pollfd pfd;
+    int64_t       deadline;
+
+    if (d->ctrl_client_fd < 0) {
+        return;
+    }
+    (void)shutdown(d->ctrl_client_fd, SHUT_WR);
+
+    deadline = util_monotonic_ms() + 100;
+    while (util_monotonic_ms() < deadline) {
+        char    buf[256];
+        ssize_t n;
+        int     timeout = (int)(deadline - util_monotonic_ms());
+
+        if (timeout < 0) {
+            break;
+        }
+        pfd.fd      = d->ctrl_client_fd;
+        pfd.events  = POLLIN;
+        pfd.revents = 0;
+        if (poll(&pfd, 1, timeout) <= 0) {
+            break;
+        }
+        if (!(pfd.revents & (POLLIN | POLLHUP | POLLERR))) {
+            break;
+        }
+        n = read(d->ctrl_client_fd, buf, sizeof(buf));
+        if (n < 0 && errno == EINTR) {
+            continue;
+        }
+        if (n <= 0) {
+            break;
+        }
+    }
 }
 
 void ctrl_teardown_all_sockets(daemon_t *d)

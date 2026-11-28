@@ -5,6 +5,8 @@
 #include <string.h>
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <syslog.h>
 
 void ota_pubkey_load(daemon_t *d, const char *path)
@@ -13,18 +15,26 @@ void ota_pubkey_load(daemon_t *d, const char *path)
     char    buf[128];
     size_t  n = 0;
     int     c;
+    int     fd;
 
     d->ota_pubkey_loaded = false;
     d->ota_pubkey_hex[0] = '\0';
 
     if (!path || path[0] == '\0') return;
 
-    fp = fopen(path, "r");
-    if (!fp) {
+    fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) {
         if (errno != ENOENT) {
             syslog(LOG_WARNING, "ota_pubkey: cannot open %s: %s",
                    path, strerror(errno));
         }
+        return;
+    }
+    fp = fdopen(fd, "rb");
+    if (!fp) {
+        syslog(LOG_WARNING, "ota_pubkey: cannot read %s: %s",
+               path, strerror(errno));
+        close(fd);
         return;
     }
 

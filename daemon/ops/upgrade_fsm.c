@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <syslog.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -21,7 +22,6 @@
 #define UPGRADE_MIN_BYTES   (512 * 1024)
 #define UPGRADE_MAX_BYTES   (8 * 1024 * 1024)
 
-#define DAEMON_TMP_PATH     "/tmp/pwn4cd.new"
 #define DAEMON_MIN_BYTES    (64 * 1024)
 #define DAEMON_MAX_BYTES    (4 * 1024 * 1024)
 
@@ -79,10 +79,25 @@ static void up_clear(void)
     u.state = UP_IDLE;
 }
 
-static const char *upgrade_tmp_path(void)
+static int upgrade_tmp_path(daemon_t *d, char *out, size_t out_len)
 {
-    return (strcmp(u.target, "daemon") == 0)
-               ? DAEMON_TMP_PATH : UPGRADE_TMP_PATH;
+    size_t n;
+
+    if (strcmp(u.target, "daemon") != 0) {
+        if (strlen(UPGRADE_TMP_PATH) + 1u > out_len) {
+            return -1;
+        }
+        memcpy(out, UPGRADE_TMP_PATH, sizeof(UPGRADE_TMP_PATH));
+        return 0;
+    }
+
+    n = strlen(d->self_bin);
+    if (n == 0 || n + sizeof(".new") > out_len) {
+        return -1;
+    }
+    memcpy(out, d->self_bin, n);
+    memcpy(out + n, ".new", sizeof(".new"));
+    return 0;
 }
 
 static void up_emit_hotswap(daemon_t *d, int bytes_done, int pct)
@@ -105,28 +120,37 @@ static void up_emit_hotswap(daemon_t *d, int bytes_done, int pct)
 
 static void up_fail(daemon_t *d, const char *code, const char *msg)
 {
-    (void)unlink(upgrade_tmp_path());
+    char path[PATH_MAX];
+
+    if (upgrade_tmp_path(d, path, sizeof(path)) == 0) {
+        (void)unlink(path);
+    }
     up_emit(d, "failed", u.pct > 0 ? u.pct : 5, 0, true, false, false, code, msg);
     up_clear();
 }
 
-static int up_bytes_done(void)
+static int up_bytes_done(daemon_t *d)
 {
+    char        path[PATH_MAX];
     struct stat st;
-    if (stat(upgrade_tmp_path(), &st) != 0 || st.st_size < 0) {
+
+    if (upgrade_tmp_path(d, path, sizeof(path)) != 0) {
+        return 0;
+    }
+    if (stat(path, &st) != 0 || st.st_size < 0) {
         return 0;
     }
     return (int)st.st_size;
 }
 
-static int up_download_pct(void)
+static int up_download_pct(daemon_t *d)
 {
     int done;
     int pct;
     if (u.size <= 0) {
         return 5;
     }
-    done = up_bytes_done();
+    done = up_bytes_done(d);
     pct = 5 + (int)((70LL * (long long)done) / (long long)u.size);
     if (pct > 70) {
         pct = 70;
@@ -192,6 +216,12 @@ int upgrade_fsm_start(daemon_t *d, const char *id,
         return -1;
     }
     if (target && strcmp(target, "daemon") == 0) {
+        size_t n = strlen(d->self_bin);
+        if (n == 0 || n + sizeof(".new") > PATH_MAX) {
+            ctrl_reply_error(d, id, "INTERNAL_ERROR",
+                             "daemon self path is invalid for staging");
+            return -1;
+        }
         if (size < DAEMON_MIN_BYTES || size > DAEMON_MAX_BYTES) {
             ctrl_reply_error(d, id, "INVALID_PARAMS",
                              "daemon binary size implausible (64KB-4MB)");
@@ -204,11 +234,13 @@ int upgrade_fsm_start(daemon_t *d, const char *id,
     }
     if (!d->mock_mode) {
         struct statvfs vfs;
-        if (statvfs("/tmp", &vfs) == 0) {
+        const char    *fs_path = (target && strcmp(target, "daemon") == 0)
+                                     ? d->self_bin : "/tmp";
+        if (statvfs(fs_path, &vfs) == 0) {
             int64_t free_bytes = (int64_t)vfs.f_bavail * (int64_t)vfs.f_frsize;
             if (free_bytes < (int64_t)size + 512 * 1024) {
                 ctrl_reply_error(d, id, "INTERNAL_ERROR",
-                                 "Not enough free space in /tmp for the image");
+                                 "Not enough free space for the image");
                 return -1;
             }
         }
@@ -254,11 +286,14 @@ void upgrade_fsm_abort(daemon_t *d, bool notify)
     if (u.state != UP_FLASH) {
         util_child_release(&u.child);
         if (!d->mock_mode) {
-            (void)unlink(upgrade_tmp_path());
+            char path[PATH_MAX];
+            if (upgrade_tmp_path(d, path, sizeof(path)) == 0) {
+                (void)unlink(path);
+            }
         }
     }
     if (notify) {
-        up_emit(d, "cancelled", u.pct, up_bytes_done(), true, false, false,
+        up_emit(d, "cancelled", u.pct, up_bytes_done(d), true, false, false,
                 "", "operation cancelled");
     }
     u.active = false;
@@ -288,10 +323,21 @@ static void up_tick_mock(daemon_t *d)
     }
 }
 
-static int spawn_fetch(char *argv0)
+static int spawn_fetch(daemon_t *d, char *argv0)
 {
-    const char *out_path = upgrade_tmp_path();
-    char *argv[] = {argv0, "-q", "-O", (char *)out_path, "--", u.url, NULL};
+    char  out_path[PATH_MAX];
+    char *argv[7];
+
+    if (upgrade_tmp_path(d, out_path, sizeof(out_path)) != 0) {
+        return -1;
+    }
+    argv[0] = argv0;
+    argv[1] = "-q";
+    argv[2] = "-O";
+    argv[3] = out_path;
+    argv[4] = "--";
+    argv[5] = u.url;
+    argv[6] = NULL;
     (void)unlink(out_path);
     if (util_spawn_argv(&u.child, argv, false) != 0) {
         return -1;
@@ -303,9 +349,17 @@ static int spawn_fetch(char *argv0)
 
 static void up_start_hash(daemon_t *d)
 {
-    const char *path = upgrade_tmp_path();
-    char *argv[] = {"sha256sum", (char *)path, NULL};
+    char        path[PATH_MAX];
+    char       *argv[3];
     struct stat st;
+
+    if (upgrade_tmp_path(d, path, sizeof(path)) != 0) {
+        up_fail(d, "INTERNAL_ERROR", "staging path too long");
+        return;
+    }
+    argv[0] = "sha256sum";
+    argv[1] = path;
+    argv[2] = NULL;
 
     memset(&st, 0, sizeof(st));
     if (stat(path, &st) != 0 || st.st_size != (off_t)u.size) {
@@ -329,10 +383,16 @@ static void up_do_daemon_hotswap(daemon_t *d)
 {
     uint8_t magic[4];
     FILE   *fp;
+    char    stage_path[PATH_MAX];
+
+    if (upgrade_tmp_path(d, stage_path, sizeof(stage_path)) != 0) {
+        up_fail(d, "INTERNAL_ERROR", "staging path too long");
+        return;
+    }
 
     up_emit(d, "replacing", 92, u.size, false, false, false, "", "");
 
-    fp = fopen(DAEMON_TMP_PATH, "rb");
+    fp = fopen(stage_path, "rb");
     if (!fp) {
         up_fail(d, "UPGRADE_VERIFY_FAILED",
                 "daemon binary missing before replace");
@@ -342,19 +402,16 @@ static void up_do_daemon_hotswap(daemon_t *d)
         || magic[0] != ELF_MAGIC_0 || magic[1] != ELF_MAGIC_1
         || magic[2] != ELF_MAGIC_2 || magic[3] != ELF_MAGIC_3) {
         fclose(fp);
-        (void)unlink(DAEMON_TMP_PATH);
         up_fail(d, "UPGRADE_VERIFY_FAILED", "not a valid ELF binary");
         return;
     }
     fclose(fp);
 
-    if (chmod(DAEMON_TMP_PATH, 0755) != 0) {
-        (void)unlink(DAEMON_TMP_PATH);
+    if (chmod(stage_path, 0755) != 0) {
         up_fail(d, "INTERNAL_ERROR", "chmod on new daemon binary failed");
         return;
     }
-    if (rename(DAEMON_TMP_PATH, d->self_bin) != 0) {
-        (void)unlink(DAEMON_TMP_PATH);
+    if (rename(stage_path, d->self_bin) != 0) {
         up_fail(d, "INTERNAL_ERROR", "rename of new daemon binary failed");
         return;
     }
@@ -383,16 +440,16 @@ static void up_tick_hw(daemon_t *d)
 
     case UP_FETCH:
         if (!u.spawned) {
-            if (spawn_fetch("uclient-fetch") != 0) {
+            if (spawn_fetch(d, "uclient-fetch") != 0) {
                 u.state = UP_WGET;
             }
             return;
         }
         if (util_child_poll(&u.child, 180000, u.state_ms) == 0) {
             {
-                int pct = up_download_pct();
+                int pct = up_download_pct(d);
                 if (pct != u.pct) {
-                    up_emit(d, "downloading", pct, up_bytes_done(),
+                    up_emit(d, "downloading", pct, up_bytes_done(d),
                             false, false, false, "", "");
                 }
             }
@@ -418,7 +475,7 @@ static void up_tick_hw(daemon_t *d)
 
     case UP_WGET:
         if (!u.spawned) {
-            if (spawn_fetch("wget") != 0) {
+            if (spawn_fetch(d, "wget") != 0) {
                 up_fail(d, "UPGRADE_DOWNLOAD_FAILED",
                         "Could not download the image from the host");
                 return;
@@ -426,9 +483,9 @@ static void up_tick_hw(daemon_t *d)
             return;
         }
         if (util_child_poll(&u.child, 180000, u.state_ms) == 0) {
-            int pct = up_download_pct();
+            int pct = up_download_pct(d);
             if (pct != u.pct) {
-                up_emit(d, "downloading", pct, up_bytes_done(),
+                up_emit(d, "downloading", pct, up_bytes_done(d),
                         false, false, false, "", "");
             }
             return;
@@ -482,12 +539,16 @@ static void up_tick_hw(daemon_t *d)
 
     case UP_SIG_VERIFY:
         if (u.need_sig) {
-            const char *path = upgrade_tmp_path();
+            char        path[PATH_MAX];
             struct stat st;
             int         fd;
             void       *map;
             bool        sig_ok;
 
+            if (upgrade_tmp_path(d, path, sizeof(path)) != 0) {
+                up_fail(d, "INTERNAL_ERROR", "staging path too long");
+                return;
+            }
             if (!d->ota_pubkey_loaded || d->ota_pubkey_hex[0] == '\0') {
                 up_fail(d, "MISSING_PUBKEY",
                         "OTA public key not configured");
@@ -532,7 +593,16 @@ static void up_tick_hw(daemon_t *d)
             return;
         }
         {
-            char *argv[] = {"sysupgrade", (char *)upgrade_tmp_path(), NULL};
+            char  path[PATH_MAX];
+            char *argv[3];
+
+            if (upgrade_tmp_path(d, path, sizeof(path)) != 0) {
+                up_fail(d, "INTERNAL_ERROR", "staging path too long");
+                return;
+            }
+            argv[0] = "sysupgrade";
+            argv[1] = path;
+            argv[2] = NULL;
             up_emit(d, "flashing", 95, u.size, false, false, false, "", "");
             if (util_spawn_detached_argv(argv) < 0) {
                 up_fail(d, "INTERNAL_ERROR", "failed to launch sysupgrade");
