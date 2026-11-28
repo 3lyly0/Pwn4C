@@ -17,23 +17,31 @@ import (
 )
 
 // Upgrade issues the UPGRADE command: the drone downloads the image from
-// imageURL (a temporary HTTP server on the host), verifies size and SHA-256
-// and flashes it with sysupgrade. The call returns when the download is
+// imageURL (a temporary HTTP server on the host), verifies size, SHA-256 and
+// an optional Ed25519 signature, then flashes it with sysupgrade or hot-swaps
+// the daemon binary. The call returns when the download is
 // accepted; WaitUpgrade returns when the image is verified and sysupgrade has
 // been spawned, or when verify fails. The image HTTP server must stay up until
 // WaitUpgrade returns.
-func (c *ControlClient) Upgrade(ctx context.Context, imageURL string, sizeBytes int64, sha256Hex string) (AcceptedOp, error) {
+func (c *ControlClient) Upgrade(ctx context.Context, imageURL string, sizeBytes int64, sha256Hex string, sigHex string, target string) (AcceptedOp, error) {
 	if sizeBytes > int64(^uint32(0)>>1) || sizeBytes < int64(-1<<31) {
 		return AcceptedOp{}, fmt.Errorf("image size %d out of int32 range", sizeBytes)
 	}
 	size := int32(sizeBytes)
 	url, sum := imageURL, sha256Hex
+	params := &protocolv1.UpgradeParams{
+		Url:    &url,
+		Size:   &size,
+		Sha256: &sum,
+	}
+	if sigHex != "" {
+		params.Signature = &sigHex
+	}
+	if target != "" && target != "firmware" {
+		params.Target = &target
+	}
 	resp, err := c.Do(ctx, &protocolv1.Request{
-		Params: &protocolv1.Request_Upgrade{Upgrade: &protocolv1.UpgradeParams{
-			Url:    &url,
-			Size:   &size,
-			Sha256: &sum,
-		}},
+		Params: &protocolv1.Request_Upgrade{Upgrade: params},
 	})
 	if err != nil {
 		return AcceptedOp{}, err
@@ -47,6 +55,7 @@ type UpgradeProgress struct {
 	BytesDone   int32  `json:"bytes_done"`
 	BytesTotal  int32  `json:"bytes_total"`
 	ErrorCode   string `json:"error_code"`
+	Hotswap     bool   `json:"hotswap"`
 	Message     string `json:"message"`
 	Mock        bool   `json:"mock"`
 	OK          bool   `json:"ok"`

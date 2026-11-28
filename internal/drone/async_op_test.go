@@ -336,7 +336,7 @@ func TestWaitUpgradeProgressAndTerminal(t *testing.T) {
 	client := &ControlClient{conn: conn, reader: bufio.NewReader(conn)}
 	defer client.Close()
 	sum := strings.Repeat("ab", 32)
-	op, err := client.Upgrade(context.Background(), "http://127.0.0.1/mock.bin", 524288, sum)
+	op, err := client.Upgrade(context.Background(), "http://127.0.0.1/mock.bin", 524288, sum, "", "")
 	if err != nil || op.OpID != 4 || op.Rebooting {
 		t.Fatalf("op=%+v err=%v", op, err)
 	}
@@ -379,7 +379,7 @@ func TestWaitUpgradeCancelClosesSocket(t *testing.T) {
 	}
 	client := &ControlClient{conn: conn, reader: bufio.NewReader(conn)}
 	defer client.Close()
-	op, err := client.Upgrade(context.Background(), "http://127.0.0.1/mock.bin", 524288, strings.Repeat("ab", 32))
+	op, err := client.Upgrade(context.Background(), "http://127.0.0.1/mock.bin", 524288, strings.Repeat("ab", 32), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +417,7 @@ func TestMockUpgradeAllowsStatusThenCompletes(t *testing.T) {
 	defer client.Close()
 	sum := strings.Repeat("ab", 32)
 	t0 := time.Now()
-	op, err := client.Upgrade(ctx, "http://127.0.0.1/mock.bin", 524288, sum)
+	op, err := client.Upgrade(ctx, "http://127.0.0.1/mock.bin", 524288, sum, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +441,7 @@ func TestMockUpgradeAllowsStatusThenCompletes(t *testing.T) {
 	if !sawDownload {
 		t.Fatal("no downloading event")
 	}
-	op, err = client.Upgrade(ctx, "http://127.0.0.1/fail.bin", 524288, sum)
+	op, err = client.Upgrade(ctx, "http://127.0.0.1/fail.bin", 524288, sum, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -273,7 +273,7 @@ func (s *shellState) startWifiConnect(ssid, password string, hidden bool) {
 	})
 }
 
-func (s *shellState) startUpgrade(imagePath string) {
+func (s *shellState) startUpgrade(imagePath, sigHex, dest string) {
 	session := s.session
 	target := s.target
 	s.launch(KindUpgrade, func(ctx context.Context, log func(string), setProgress func(string)) error {
@@ -295,7 +295,7 @@ func (s *shellState) startUpgrade(imagePath string) {
 		var op drone.AcceptedOp
 		if err := session.Once(ctx, func(c *drone.ControlClient) error {
 			var err error
-			op, err = c.Upgrade(ctx, imageURL, size, sum)
+			op, err = c.Upgrade(ctx, imageURL, size, sum, sigHex, dest)
 			return err
 		}); err != nil {
 			return err
@@ -307,15 +307,23 @@ func (s *shellState) startUpgrade(imagePath string) {
 			return fmt.Errorf("control session down")
 		}
 		sawReboot := false
+		sawHotswap := false
 		err = c.WaitUpgrade(waitCtx, op.OpID, func(p drone.UpgradeProgress) {
 			if p.Rebooting {
 				sawReboot = true
+			}
+			if p.Hotswap {
+				sawHotswap = true
 			}
 			setProgress(fmt.Sprintf("%s %d%%", p.State, p.ProgressPct))
 			log(fmt.Sprintf("%s %d%% (%d/%d)", p.State, p.ProgressPct, p.BytesDone, p.BytesTotal))
 		})
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if sawHotswap {
+			log("daemon hot-swap complete, reconnecting")
+			return nil
 		}
 		if err != nil && sawReboot {
 			// The drone reboots before the terminal event, so a dropped socket

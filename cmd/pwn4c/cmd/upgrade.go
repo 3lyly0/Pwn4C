@@ -15,6 +15,8 @@ var (
 	upgradeBootWait int
 	upgradeTarget   string
 	upgradeSkipWait bool
+	upgradeSig      string
+	upgradeDest     string
 )
 
 var upgradeCmd = &cobra.Command{
@@ -42,14 +44,23 @@ The drone must be reachable over the LAN link (usually 192.168.4.1).`,
 			fmt.Println("[!] Error: --image <sysupgrade.bin> is required.")
 			os.Exit(1)
 		}
+		if upgradeDest != "firmware" && upgradeDest != "daemon" {
+			fmt.Println("[!] --dest must be \"firmware\" or \"daemon\".")
+			os.Exit(1)
+		}
 
 		size, sha, err := drone.ComputeImageMeta(upgradeImage)
 		if err != nil {
 			fmt.Printf("[!] Cannot read image: %v\n", err)
 			os.Exit(1)
 		}
-		if size < 512*1024 || size > 8*1024*1024 {
-			fmt.Printf("[!] Image size %d bytes is outside the plausible 512KB-8MB sysupgrade range.\n", size)
+		minSize, maxSize := int64(512*1024), int64(8*1024*1024)
+		if upgradeDest == "daemon" {
+			minSize, maxSize = 64*1024, 4*1024*1024
+		}
+		if size < minSize || size > maxSize {
+			fmt.Printf("[!] Image size %d bytes is outside the plausible %dKB-%dMB range for dest=%s.\n",
+				size, minSize/1024, maxSize/(1024*1024), upgradeDest)
 			os.Exit(1)
 		}
 
@@ -81,7 +92,7 @@ The drone must be reachable over the LAN link (usually 192.168.4.1).`,
 
 		fmt.Println("[+] Sending UPGRADE command (the drone verifies size + SHA-256 before flashing)...")
 		upCtx, upCancel := context.WithTimeout(context.Background(), 4*time.Minute)
-		op, err := client.Upgrade(upCtx, imageURL, size, sha)
+		op, err := client.Upgrade(upCtx, imageURL, size, sha, upgradeSig, upgradeDest)
 		if err != nil {
 			upCancel()
 			fmt.Printf("[!] Upgrade failed: %v\n", err)
@@ -96,6 +107,13 @@ The drone must be reachable over the LAN link (usually 192.168.4.1).`,
 		if err != nil {
 			fmt.Printf("[!] Upgrade failed: %v\n", err)
 			os.Exit(1)
+		}
+
+		if upgradeDest == "daemon" {
+			fmt.Println("[+] Daemon hot-swap complete — the daemon re-exec'd in-place.")
+			fmt.Println("[*] The router did NOT reboot. Reconnecting will work immediately.")
+			_ = client.Close()
+			return
 		}
 
 		fmt.Println("[+] Image verified on the drone — flashing now.")
@@ -167,5 +185,7 @@ func init() {
 	upgradeCmd.Flags().StringVarP(&upgradeTarget, "target", "t", "", "Target drone IP (defaults to auto-discovery)")
 	upgradeCmd.Flags().IntVar(&upgradeBootWait, "boot-wait", 300, "Seconds to wait for the drone to reboot and re-announce")
 	upgradeCmd.Flags().BoolVar(&upgradeSkipWait, "no-wait", false, "Do not wait for the reboot; exit after handing over the image")
+	upgradeCmd.Flags().StringVar(&upgradeSig, "sig", "", "128-hex-char Ed25519 signature over the image (empty = unsigned)")
+	upgradeCmd.Flags().StringVar(&upgradeDest, "dest", "firmware", "Upgrade target: \"firmware\" (flash and reboot) or \"daemon\" (hot-swap, no reboot)")
 	rootCmd.AddCommand(upgradeCmd)
 }

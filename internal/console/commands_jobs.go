@@ -81,16 +81,39 @@ func (s *shellState) followAttach(id string, stop <-chan struct{}) {
 	}
 }
 
-func (s *shellState) doUpgrade() {
-	s.printf("[*] Sysupgrade image path: ")
-	path, err := s.readLine()
-	if err != nil {
+func (s *shellState) doUpgrade(arg string) {
+	parts := strings.Fields(arg)
+	if len(parts) == 0 {
+		s.printf("[*] Sysupgrade image path: ")
+		path, err := s.readLine()
+		if err != nil {
+			return
+		}
+		path = strings.TrimSpace(path)
+		if path == "" {
+			s.printf("[!] Upgrade needs an image path.\n")
+			return
+		}
+		s.startUpgrade(path, "", "firmware")
 		return
 	}
-	path = strings.TrimSpace(path)
-	if path == "" {
-		s.printf("[!] Upgrade needs an image path.\n")
-		return
+
+	imagePath := parts[0]
+	sigHex := ""
+	dest := "firmware"
+	for i := 1; i < len(parts); i++ {
+		switch parts[i] {
+		case "--sig":
+			if i+1 < len(parts) {
+				sigHex = parts[i+1]
+				i++
+			}
+		case "--dest":
+			if i+1 < len(parts) {
+				dest = parts[i+1]
+				i++
+			}
+		}
 	}
-	s.startUpgrade(path)
+	s.startUpgrade(imagePath, sigHex, dest)
 }

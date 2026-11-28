@@ -34,7 +34,7 @@ const shellMenu = `
  18) attach       follow a job log (Ctrl+C detaches)
  19) kill         cancel a background job
  20) profile      save, load, list, or delete a target profile
-     upgrade      flash a sysupgrade image in the background
+     upgrade      flash image: upgrade <path> [--sig <hex>] [--dest firmware|daemon]
      monitor      same as listen
 
 `
@@ -149,7 +149,7 @@ func (s *shellState) dispatch(line string) bool {
 	case "20", "profile":
 		s.doProfile(arg)
 	case "upgrade":
-		s.doUpgrade()
+		s.doUpgrade(arg)
 	case "monitor":
 		s.listenPersist = strings.EqualFold(strings.TrimSpace(arg), "persist")
 		s.doListen(false)
