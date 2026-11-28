@@ -2,10 +2,12 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/3lyly0/Pwn4C/internal/drone"
@@ -134,6 +136,7 @@ because hashcat 22000 requires the ESSID.`,
 				harvestChannel, harvestCount)
 		}
 
+		fmt.Println("[*] Handshake bytes come from the TCP critical-frame channel. UDP :5555 is best-effort PCAP only.")
 		units := collectHandshakes(client, harvestChannel, harvestBSSID,
 			harvestTimeout, harvestAll)
 		stopHarvestMonitor(client, weStartedMonitor)
@@ -159,44 +162,134 @@ func harvestKey(h drone.Handshake) string {
 	return h.BSSID + "|" + h.STA + "|mic|" + strings.ToLower(h.MIC)
 }
 
-// collectHandshakes polls the daemon until a unit is ready (or the deadline
-// passes) and returns the deduplicated set. `bssid` filters host-side.
+// contiguousThrough is the highest seq that can be acked without skipping a
+// hole. next is the first seq the host has not acked yet.
+func contiguousThrough(seen map[uint32]drone.CriticalFrame, next uint32) uint32 {
+	through := next - 1
+	for {
+		if _, ok := seen[next]; !ok {
+			return through
+		}
+		through = next
+		if next == ^uint32(0) {
+			return through
+		}
+		next++
+	}
+}
+
+// collectHandshakes polls until a unit is ready (or the deadline passes).
+// Hashcat units still come from GET_HANDSHAKES. The raw EAPOL bytes are
+// pulled and acked on the TCP critical channel so a lost UDP datagram is
+// not a lost handshake. UDP :5555 is opened best-effort and never decides
+// success. bssid filters host-side.
 func collectHandshakes(client *drone.ControlClient, channel int, bssid string,
 	timeout int, all bool) []drone.Handshake {
 	var (
-		units []drone.Handshake
-		seen  = make(map[string]bool)
+		units     []drone.Handshake
+		seenUnit         = make(map[string]bool)
+		seenFrame        = make(map[uint32]drone.CriticalFrame)
+		nextAck   uint32 = 1
+		warned    bool
 	)
+	/* FrameReceiver.Close closes the socket and does not wait for the read
+	 * goroutine. The counter has to be on the heap so that goroutine cannot
+	 * touch collectHandshakes's stack after it returns. */
+	udpFrames := new(atomic.Uint64)
+
+	var receiver *drone.FrameReceiver
+	recv, rerr := drone.StartStreamReceiver(drone.DefaultStreamPort, "", func(uint32, []byte) {
+		udpFrames.Add(1)
+	})
+	if rerr != nil {
+		fmt.Printf("[!] UDP :5555 unavailable (%v); continuing on the TCP critical channel\n", rerr)
+	} else {
+		receiver = recv
+		defer receiver.Close()
+	}
+
+	prev := client.OnEvent
+	client.OnEvent = func(ev drone.AsyncEvent) {
+		if prev != nil {
+			prev(ev)
+		}
+		if ev.Event != "CRITICAL_FRAME" {
+			return
+		}
+		var f drone.CriticalFrame
+		if json.Unmarshal(ev.Data, &f) == nil && f.Seq != 0 {
+			seenFrame[f.Seq] = f
+		}
+	}
+	defer func() { client.OnEvent = prev }()
 
 	deadline := time.Now().Add(time.Duration(timeout) * time.Second)
 	fmt.Printf("[*] Listening on channel %d for up to %ds%s...\n",
 		channel, timeout, harvestSuffix(bssid))
 
+	reportUDP := func() {
+		if receiver != nil {
+			fmt.Printf("[*] UDP PCAP delivered %d frame(s); crackable units come from the TCP critical channel\n", udpFrames.Load())
+		}
+	}
+
 	for {
-		page, err := client.GetAllHandshakes(context.Background())
+		page, perr := client.GetCriticalFrames(context.Background(), 4)
+		if perr != nil {
+			if strings.Contains(perr.Error(), "INVALID_COMMAND") {
+				if !warned {
+					fmt.Printf("[!] Daemon has no critical-frame channel; using GET_HANDSHAKES only\n")
+					warned = true
+				}
+			} else {
+				fmt.Printf("\n[!] Failed to read critical frames: %v\n", perr)
+				reportUDP()
+				break
+			}
+		} else {
+			for _, f := range page.Frames {
+				if f.Seq != 0 {
+					seenFrame[f.Seq] = f
+				}
+			}
+			through := contiguousThrough(seenFrame, nextAck)
+			if through >= nextAck {
+				if _, aerr := client.AckCriticalFrames(context.Background(), through); aerr != nil {
+					fmt.Printf("\n[!] Failed to ack critical frames: %v\n", aerr)
+					reportUDP()
+					break
+				}
+				nextAck = through + 1
+			}
+		}
+
+		pageHS, err := client.GetAllHandshakes(context.Background())
 		if err != nil {
 			fmt.Printf("\n[!] Failed to read handshakes: %v\n", err)
+			reportUDP()
 			break
 		}
 
-		for _, h := range page {
+		for _, h := range pageHS {
 			if bssid != "" && !strings.EqualFold(h.BSSID, bssid) {
 				continue
 			}
 			key := harvestKey(h)
-			if seen[key] {
+			if seenUnit[key] {
 				continue
 			}
-			seen[key] = true
+			seenUnit[key] = true
 			units = append(units, h)
 			fmt.Printf("[+] %s %s — %s (ssid=%q)\n",
 				h.BSSID, h.STA, harvestKind(h), h.SSID)
 		}
 
 		if len(units) > 0 && !all {
+			reportUDP()
 			return units
 		}
 		if time.Now().After(deadline) {
+			reportUDP()
 			return units
 		}
 		time.Sleep(1 * time.Second)

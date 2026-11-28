@@ -302,6 +302,7 @@ func (s *shellState) doHarvest() {
 		s.ops.RunHarvestDeauth(s.client, bssid, "ff:ff:ff:ff:ff:ff", channel, 5)
 	}
 
+	fmt.Println("[*] Handshake bytes come from the TCP critical-frame channel. UDP :5555 is best-effort PCAP only.")
 	units := s.ops.CollectHandshakes(s.client, channel, bssid, timeout, false)
 
 	// Only restore the radio if this action started the monitor session: a
