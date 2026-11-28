@@ -585,7 +585,8 @@ void  ota_pubkey_load(daemon_t *d, const char *path);
 
 /* ops/upgrade_fsm.c — non-blocking UPGRADE */
 int   upgrade_fsm_start(daemon_t *d, const char *id,
-                        const char *url, const char *sha256, int size);
+                        const char *url, const char *sha256, int size,
+                        const char *sig_hex, const char *target);
 void  upgrade_fsm_tick(daemon_t *d);
 void  upgrade_fsm_abort(daemon_t *d, bool notify);
 bool  upgrade_fsm_busy(void);

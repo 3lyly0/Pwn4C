@@ -3,6 +3,7 @@
  * download, a polled checksum, then a detached sysupgrade. No shell.
  */
 #include "pwn4cd.h"
+#include "crypto/ed25519_verify.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -10,8 +11,11 @@
 #include <ctype.h>
 #include <unistd.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <syslog.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/mman.h>
 
 #define UPGRADE_TMP_PATH    "/tmp/pwn4c-upgrade.bin"
 #define UPGRADE_MIN_BYTES   (512 * 1024)
@@ -23,6 +27,7 @@ enum {
     UP_FETCH,
     UP_WGET,
     UP_HASH,
+    UP_SIG_VERIFY,
     UP_FLASH
 };
 
@@ -42,6 +47,9 @@ static struct {
     char         sha[80];
     char         sum[128];
     size_t       sum_len;
+    char         sig[129];
+    char         target[16];
+    bool         need_sig;
 } u;
 
 static void up_emit(daemon_t *d, const char *state, int pct, int bytes_done,
@@ -120,11 +128,24 @@ bool upgrade_fsm_busy(void)
 }
 
 int upgrade_fsm_start(daemon_t *d, const char *id,
-                      const char *url, const char *sha256, int size)
+                      const char *url, const char *sha256, int size,
+                      const char *sig_hex, const char *target)
 {
     if (sta_fsm_busy() || upgrade_fsm_busy()) {
         ctrl_reply_error(d, id, "ALREADY_RUNNING",
                          "a wifi or upgrade operation is already in progress");
+        return -1;
+    }
+    if (target && target[0] != '\0'
+        && strcmp(target, "firmware") != 0
+        && strcmp(target, "daemon") != 0) {
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "target must be \"firmware\" or \"daemon\"");
+        return -1;
+    }
+    if (sig_hex && sig_hex[0] != '\0' && strlen(sig_hex) != 128u) {
+        ctrl_reply_error(d, id, "INVALID_PARAMS",
+                         "signature must be 128 hex chars (Ed25519)");
         return -1;
     }
     if (!url || strncmp(url, "http://", 7) != 0 || strlen(url) > 200) {
@@ -158,6 +179,12 @@ int upgrade_fsm_start(daemon_t *d, const char *id,
     u.child.stdout_fd = -1;
     snprintf(u.url, sizeof(u.url), "%s", url);
     snprintf(u.sha, sizeof(u.sha), "%s", sha256);
+    snprintf(u.target, sizeof(u.target), "%s",
+             (target && target[0] != '\0') ? target : "firmware");
+    if (sig_hex && sig_hex[0] != '\0') {
+        snprintf(u.sig, sizeof(u.sig), "%s", sig_hex);
+        u.need_sig = true;
+    }
     u.size = size;
     u.op_id = op_alloc_id(d);
     u.active = true;
@@ -357,6 +384,51 @@ static void up_tick_hw(daemon_t *d)
                         "Image checksum mismatch — not flashing");
                 return;
             }
+        }
+        u.state = UP_SIG_VERIFY;
+        return;
+
+    case UP_SIG_VERIFY:
+        if (u.need_sig) {
+            struct stat st;
+            int         fd;
+            void       *map;
+            bool        sig_ok;
+
+            if (!d->ota_pubkey_loaded || d->ota_pubkey_hex[0] == '\0') {
+                up_fail(d, "MISSING_PUBKEY",
+                        "OTA public key not configured");
+                return;
+            }
+            if (stat(UPGRADE_TMP_PATH, &st) != 0 || st.st_size <= 0) {
+                up_fail(d, "UPGRADE_VERIFY_FAILED",
+                        "artifact missing for signature check");
+                return;
+            }
+            fd = open(UPGRADE_TMP_PATH, O_RDONLY | O_CLOEXEC);
+            if (fd < 0) {
+                up_fail(d, "UPGRADE_VERIFY_FAILED",
+                        "cannot open artifact for signature check");
+                return;
+            }
+            map = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+            if (map == MAP_FAILED) {
+                close(fd);
+                up_fail(d, "INTERNAL_ERROR",
+                        "cannot map artifact for signature check");
+                return;
+            }
+            sig_ok = ed25519_verify_hex(d->ota_pubkey_hex, u.sig,
+                                        (const uint8_t *)map,
+                                        (size_t)st.st_size);
+            (void)munmap(map, (size_t)st.st_size);
+            close(fd);
+            if (!sig_ok) {
+                up_fail(d, "INVALID_SIGNATURE",
+                        "Ed25519 signature verification failed");
+                return;
+            }
+            syslog(LOG_INFO, "upgrade: Ed25519 signature verified");
         }
         u.state = UP_FLASH;
         return;
