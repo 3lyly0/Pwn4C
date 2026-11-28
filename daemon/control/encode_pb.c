@@ -161,6 +161,15 @@ void ctrl_event_upgrade_progress(daemon_t *d, uint32_t op_id, const char *state,
     send_tx(d);
 }
 
+void ctrl_event_upgrade_progress_msg(daemon_t *d,
+                                     const pwn4c_v1_UpgradeProgress *msg)
+{
+    begin_event("UPGRADE_PROGRESS");
+    s_tx.body.event.which_data = pwn4c_v1_Event_upgrade_progress_tag;
+    s_tx.body.event.data.upgrade_progress = *msg;
+    send_tx(d);
+}
+
 void ctrl_event_critical(daemon_t *d, const pwn4c_v1_CriticalFrameEvent *msg)
 {
     begin_event("CRITICAL_FRAME");

@@ -9,6 +9,8 @@ int     ctrl_recv(daemon_t *d);
 void    ctrl_send(daemon_t *d, const uint8_t *bytes, size_t len);
 void    ctrl_close_client(daemon_t *d);
 void    ctrl_teardown_monitor(daemon_t *d);
+void    ctrl_flush_all(daemon_t *d);
+void    ctrl_teardown_all_sockets(daemon_t *d);
 /*
  * ctrl_teardown_monitor covers every path that ends a capture session.
  * It also fires when radio_mode is RADIO_MONITOR (e.g. an in-flight
@@ -28,6 +30,8 @@ void    ctrl_event_upgrade_progress(daemon_t *d, uint32_t op_id, const char *sta
                                     int bytes_done, int bytes_total, bool terminal, bool ok,
                                     bool rebooting, const char *error_code, const char *message,
                                     bool mock);
+void    ctrl_event_upgrade_progress_msg(daemon_t *d,
+                                        const pwn4c_v1_UpgradeProgress *msg);
 void    ctrl_event_critical(daemon_t *d, const pwn4c_v1_CriticalFrameEvent *msg);
 
 #endif /* PWN4CD_CONTROL_H */

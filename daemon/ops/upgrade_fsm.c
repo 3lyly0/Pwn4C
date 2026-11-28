@@ -21,6 +21,15 @@
 #define UPGRADE_MIN_BYTES   (512 * 1024)
 #define UPGRADE_MAX_BYTES   (8 * 1024 * 1024)
 
+#define DAEMON_TMP_PATH     "/tmp/pwn4cd.new"
+#define DAEMON_MIN_BYTES    (64 * 1024)
+#define DAEMON_MAX_BYTES    (4 * 1024 * 1024)
+
+#define ELF_MAGIC_0         0x7f
+#define ELF_MAGIC_1         'E'
+#define ELF_MAGIC_2         'L'
+#define ELF_MAGIC_3         'F'
+
 enum {
     UP_IDLE = 0,
     UP_TEARDOWN,
@@ -70,9 +79,33 @@ static void up_clear(void)
     u.state = UP_IDLE;
 }
 
+static const char *upgrade_tmp_path(void)
+{
+    return (strcmp(u.target, "daemon") == 0)
+               ? DAEMON_TMP_PATH : UPGRADE_TMP_PATH;
+}
+
+static void up_emit_hotswap(daemon_t *d, int bytes_done, int pct)
+{
+    pwn4c_v1_UpgradeProgress msg = pwn4c_v1_UpgradeProgress_init_zero;
+
+    msg.bytes_done   = bytes_done;
+    msg.bytes_total  = u.size;
+    msg.mock         = d->mock_mode;
+    msg.ok           = true;
+    msg.op_id        = (int32_t)u.op_id;
+    msg.progress_pct = pct;
+    msg.rebooting    = false;
+    msg.hotswap      = true;
+    msg.terminal     = true;
+    (void)snprintf(msg.state, sizeof(msg.state), "hotswap");
+    ctrl_event_upgrade_progress_msg(d, &msg);
+    u.pct = pct;
+}
+
 static void up_fail(daemon_t *d, const char *code, const char *msg)
 {
-    (void)unlink(UPGRADE_TMP_PATH);
+    (void)unlink(upgrade_tmp_path());
     up_emit(d, "failed", u.pct > 0 ? u.pct : 5, 0, true, false, false, code, msg);
     up_clear();
 }
@@ -80,7 +113,7 @@ static void up_fail(daemon_t *d, const char *code, const char *msg)
 static int up_bytes_done(void)
 {
     struct stat st;
-    if (stat(UPGRADE_TMP_PATH, &st) != 0 || st.st_size < 0) {
+    if (stat(upgrade_tmp_path(), &st) != 0 || st.st_size < 0) {
         return 0;
     }
     return (int)st.st_size;
@@ -158,7 +191,13 @@ int upgrade_fsm_start(daemon_t *d, const char *id,
                          "Missing or malformed sha256 parameter (64 hex chars)");
         return -1;
     }
-    if (size < UPGRADE_MIN_BYTES || size > UPGRADE_MAX_BYTES) {
+    if (target && strcmp(target, "daemon") == 0) {
+        if (size < DAEMON_MIN_BYTES || size > DAEMON_MAX_BYTES) {
+            ctrl_reply_error(d, id, "INVALID_PARAMS",
+                             "daemon binary size implausible (64KB-4MB)");
+            return -1;
+        }
+    } else if (size < UPGRADE_MIN_BYTES || size > UPGRADE_MAX_BYTES) {
         ctrl_reply_error(d, id, "INVALID_PARAMS",
                          "Missing or implausible size parameter (512KB-8MB)");
         return -1;
@@ -215,7 +254,7 @@ void upgrade_fsm_abort(daemon_t *d, bool notify)
     if (u.state != UP_FLASH) {
         util_child_release(&u.child);
         if (!d->mock_mode) {
-            (void)unlink(UPGRADE_TMP_PATH);
+            (void)unlink(upgrade_tmp_path());
         }
     }
     if (notify) {
@@ -237,6 +276,11 @@ static void up_tick_mock(daemon_t *d)
     if (!mock_upgrade_step(d, &u.mock_step, &u.mock_last_ms, u.size, u.fail, &step)) {
         return;
     }
+    if (step.terminal && step.ok && strcmp(u.target, "daemon") == 0) {
+        up_emit_hotswap(d, step.bytes_done, step.progress_pct);
+        up_clear();
+        return;
+    }
     up_emit(d, step.state, step.progress_pct, step.bytes_done, step.terminal,
             step.ok, step.rebooting, step.error_code, step.message);
     if (step.terminal) {
@@ -246,8 +290,9 @@ static void up_tick_mock(daemon_t *d)
 
 static int spawn_fetch(char *argv0)
 {
-    char *argv[] = {argv0, "-q", "-O", UPGRADE_TMP_PATH, "--", u.url, NULL};
-    (void)unlink(UPGRADE_TMP_PATH);
+    const char *out_path = upgrade_tmp_path();
+    char *argv[] = {argv0, "-q", "-O", (char *)out_path, "--", u.url, NULL};
+    (void)unlink(out_path);
     if (util_spawn_argv(&u.child, argv, false) != 0) {
         return -1;
     }
@@ -258,11 +303,12 @@ static int spawn_fetch(char *argv0)
 
 static void up_start_hash(daemon_t *d)
 {
-    char *argv[] = {"sha256sum", UPGRADE_TMP_PATH, NULL};
+    const char *path = upgrade_tmp_path();
+    char *argv[] = {"sha256sum", (char *)path, NULL};
     struct stat st;
 
     memset(&st, 0, sizeof(st));
-    if (stat(UPGRADE_TMP_PATH, &st) != 0 || st.st_size != (off_t)u.size) {
+    if (stat(path, &st) != 0 || st.st_size != (off_t)u.size) {
         up_fail(d, "UPGRADE_VERIFY_FAILED",
                 "Downloaded image size mismatch — not flashing");
         return;
@@ -277,6 +323,52 @@ static void up_start_hash(daemon_t *d)
     u.spawned = true;
     u.state_ms = util_monotonic_ms();
     up_emit(d, "verifying", 85, u.size, false, false, false, "", "");
+}
+
+static void up_do_daemon_hotswap(daemon_t *d)
+{
+    uint8_t magic[4];
+    FILE   *fp;
+
+    up_emit(d, "replacing", 92, u.size, false, false, false, "", "");
+
+    fp = fopen(DAEMON_TMP_PATH, "rb");
+    if (!fp) {
+        up_fail(d, "UPGRADE_VERIFY_FAILED",
+                "daemon binary missing before replace");
+        return;
+    }
+    if (fread(magic, 1, 4, fp) != 4
+        || magic[0] != ELF_MAGIC_0 || magic[1] != ELF_MAGIC_1
+        || magic[2] != ELF_MAGIC_2 || magic[3] != ELF_MAGIC_3) {
+        fclose(fp);
+        (void)unlink(DAEMON_TMP_PATH);
+        up_fail(d, "UPGRADE_VERIFY_FAILED", "not a valid ELF binary");
+        return;
+    }
+    fclose(fp);
+
+    if (chmod(DAEMON_TMP_PATH, 0755) != 0) {
+        (void)unlink(DAEMON_TMP_PATH);
+        up_fail(d, "INTERNAL_ERROR", "chmod on new daemon binary failed");
+        return;
+    }
+    if (rename(DAEMON_TMP_PATH, d->self_bin) != 0) {
+        (void)unlink(DAEMON_TMP_PATH);
+        up_fail(d, "INTERNAL_ERROR", "rename of new daemon binary failed");
+        return;
+    }
+
+    up_emit_hotswap(d, u.size, 100);
+    ctrl_flush_all(d);
+    ctrl_teardown_all_sockets(d);
+
+    syslog(LOG_INFO, "daemon hot-swap: re-execing %s", d->self_bin);
+    execv(d->self_bin, d->orig_argv);
+
+    syslog(LOG_ERR, "daemon hot-swap: execv(%s) failed: %s",
+           d->self_bin, strerror(errno));
+    _exit(1);
 }
 
 static void up_tick_hw(daemon_t *d)
@@ -390,6 +482,7 @@ static void up_tick_hw(daemon_t *d)
 
     case UP_SIG_VERIFY:
         if (u.need_sig) {
+            const char *path = upgrade_tmp_path();
             struct stat st;
             int         fd;
             void       *map;
@@ -400,12 +493,12 @@ static void up_tick_hw(daemon_t *d)
                         "OTA public key not configured");
                 return;
             }
-            if (stat(UPGRADE_TMP_PATH, &st) != 0 || st.st_size <= 0) {
+            if (stat(path, &st) != 0 || st.st_size <= 0) {
                 up_fail(d, "UPGRADE_VERIFY_FAILED",
                         "artifact missing for signature check");
                 return;
             }
-            fd = open(UPGRADE_TMP_PATH, O_RDONLY | O_CLOEXEC);
+            fd = open(path, O_RDONLY | O_CLOEXEC);
             if (fd < 0) {
                 up_fail(d, "UPGRADE_VERIFY_FAILED",
                         "cannot open artifact for signature check");
@@ -434,8 +527,12 @@ static void up_tick_hw(daemon_t *d)
         return;
 
     case UP_FLASH:
+        if (strcmp(u.target, "daemon") == 0) {
+            up_do_daemon_hotswap(d);
+            return;
+        }
         {
-            char *argv[] = {"sysupgrade", UPGRADE_TMP_PATH, NULL};
+            char *argv[] = {"sysupgrade", (char *)upgrade_tmp_path(), NULL};
             up_emit(d, "flashing", 95, u.size, false, false, false, "", "");
             if (util_spawn_detached_argv(argv) < 0) {
                 up_fail(d, "INTERNAL_ERROR", "failed to launch sysupgrade");

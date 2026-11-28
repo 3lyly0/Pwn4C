@@ -221,6 +221,40 @@ void ctrl_send(daemon_t *d, const uint8_t *bytes, size_t len)
     }
 }
 
+void ctrl_flush_all(daemon_t *d)
+{
+    (void)d;
+}
+
+void ctrl_teardown_all_sockets(daemon_t *d)
+{
+    if (d->ctrl_client_fd >= 0) {
+        close(d->ctrl_client_fd);
+        d->ctrl_client_fd = -1;
+    }
+    if (d->ctrl_listen_fd >= 0) {
+        close(d->ctrl_listen_fd);
+        d->ctrl_listen_fd = -1;
+    }
+    if (d->disc_fd >= 0) {
+        close(d->disc_fd);
+        d->disc_fd = -1;
+    }
+    if (d->stream_fd >= 0) {
+        close(d->stream_fd);
+        d->stream_fd = -1;
+    }
+    if (d->pkt_fd >= 0) {
+        close(d->pkt_fd);
+        d->pkt_fd = -1;
+    }
+    if (d->tx_fd >= 0) {
+        close(d->tx_fd);
+        d->tx_fd = -1;
+    }
+    radio_netlink_close(d);
+}
+
 void ctrl_close_client(daemon_t *d)
 {
     bool was_monitoring = (d->state == STATE_MONITORING
