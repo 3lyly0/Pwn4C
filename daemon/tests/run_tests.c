@@ -21,6 +21,7 @@ int run_clients_tests(void);
 int run_rogue_ap_tests(void);
 int run_spawn_tests(void);
 int run_critical_tests(void);
+void run_wire_tests(void);
 
 int main(void)
 {
@@ -51,6 +52,8 @@ int main(void)
     failures += run_rogue_ap_tests();
     printf("\n");
     failures += run_spawn_tests();
+    printf("\n");
+    run_wire_tests();
 
     printf("\n==============================================\n");
     if (failures > 0) {

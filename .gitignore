@@ -49,6 +49,8 @@ __pycache__/
 /daemon/pwn4cd
 /daemon/pwn4cd-mips
 /daemon/tests/run_tests
+daemon/tests/pbwire
+daemon/tests/pbwire.exe
 
 # OS / editor junk
 .DS_Store
