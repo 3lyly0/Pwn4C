@@ -53,7 +53,7 @@ message Request {
 // INVALID_BSSID, INVALID_MAC, INVALID_POWER, INVALID_FRAME, INTERFACE_ERROR,
 // NOT_MONITORING, MONITORING_ACTIVE, ROGUE_AP_ACTIVE, ALREADY_RUNNING,
 // FILTER_ERROR, TX_QUEUE_FULL, UPGRADE_DOWNLOAD_FAILED, UPGRADE_VERIFY_FAILED,
-// INTERNAL_ERROR.
+// INVALID_SIGNATURE, MISSING_PUBKEY, INTERNAL_ERROR.
 
 message Error {
   string code = 1;
@@ -144,6 +144,8 @@ message UpgradeParams {
   optional string sha256 = 1;
   optional int32 size = 2;
   optional string url = 3;
+  optional string signature = 4;
+  optional string target = 5;
 }
 
 message ChallengeData {
@@ -431,6 +433,7 @@ message UpgradeProgress {
   bool rebooting = 9;
   string state = 10;
   bool terminal = 11;
+  bool hotswap = 12;
 }
 
 message Event {

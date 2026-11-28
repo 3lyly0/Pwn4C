@@ -194,6 +194,10 @@ typedef struct _pwn4c_v1_UpgradeParams {
     int32_t size;
     bool has_url;
     char url[256];
+    bool has_signature;
+    char signature[129];
+    bool has_target;
+    char target[16];
 } pwn4c_v1_UpgradeParams;
 
 typedef struct _pwn4c_v1_Request {
@@ -553,6 +557,7 @@ typedef struct _pwn4c_v1_UpgradeProgress {
     bool rebooting;
     char state[32];
     bool terminal;
+    bool hotswap;
 } pwn4c_v1_UpgradeProgress;
 
 typedef struct _pwn4c_v1_BufferOverflowData {
@@ -724,7 +729,7 @@ extern "C" {
 #define pwn4c_v1_WifiConnectParams_init_default  {false, "", false, "", false, "", false, "", false, 0, false, ""}
 #define pwn4c_v1_WifiStatusParams_init_default   {0}
 #define pwn4c_v1_WifiDisconnectParams_init_default {0}
-#define pwn4c_v1_UpgradeParams_init_default      {false, "", false, 0, false, ""}
+#define pwn4c_v1_UpgradeParams_init_default      {false, "", false, 0, false, "", false, "", false, ""}
 #define pwn4c_v1_ChallengeData_init_default      {0, ""}
 #define pwn4c_v1_AuthData_init_default           {0}
 #define pwn4c_v1_StatusData_init_default         {0, "", 0, 0, "", "", 0, 0, 0, 0, false, 0, 0, 0, "", 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, 0, 0}
@@ -758,7 +763,7 @@ extern "C" {
 #define pwn4c_v1_WifiDisconnectData_init_default {0, "", 0}
 #define pwn4c_v1_UpgradeData_init_default        {"", 0, 0, 0, "", 0}
 #define pwn4c_v1_WifiConnectProgress_init_default {"", "", 0, 0, 0, 0, 0, "", "", 0}
-#define pwn4c_v1_UpgradeProgress_init_default    {0, 0, "", "", 0, 0, 0, 0, 0, "", 0}
+#define pwn4c_v1_UpgradeProgress_init_default    {0, 0, "", "", 0, 0, 0, 0, 0, "", 0, 0}
 #define pwn4c_v1_Event_init_default              {"", 0, {pwn4c_v1_BufferOverflowData_init_default}}
 #define pwn4c_v1_BufferOverflowData_init_default {0, 0, 0}
 #define pwn4c_v1_Response_init_default           {"", _pwn4c_v1_Status_MIN, false, pwn4c_v1_Error_init_default, 0, {pwn4c_v1_ChallengeData_init_default}}
@@ -791,7 +796,7 @@ extern "C" {
 #define pwn4c_v1_WifiConnectParams_init_zero     {false, "", false, "", false, "", false, "", false, 0, false, ""}
 #define pwn4c_v1_WifiStatusParams_init_zero      {0}
 #define pwn4c_v1_WifiDisconnectParams_init_zero  {0}
-#define pwn4c_v1_UpgradeParams_init_zero         {false, "", false, 0, false, ""}
+#define pwn4c_v1_UpgradeParams_init_zero         {false, "", false, 0, false, "", false, "", false, ""}
 #define pwn4c_v1_ChallengeData_init_zero         {0, ""}
 #define pwn4c_v1_AuthData_init_zero              {0}
 #define pwn4c_v1_StatusData_init_zero            {0, "", 0, 0, "", "", 0, 0, 0, 0, false, 0, 0, 0, "", 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, 0, 0}
@@ -825,7 +830,7 @@ extern "C" {
 #define pwn4c_v1_WifiDisconnectData_init_zero    {0, "", 0}
 #define pwn4c_v1_UpgradeData_init_zero           {"", 0, 0, 0, "", 0}
 #define pwn4c_v1_WifiConnectProgress_init_zero   {"", "", 0, 0, 0, 0, 0, "", "", 0}
-#define pwn4c_v1_UpgradeProgress_init_zero       {0, 0, "", "", 0, 0, 0, 0, 0, "", 0}
+#define pwn4c_v1_UpgradeProgress_init_zero       {0, 0, "", "", 0, 0, 0, 0, 0, "", 0, 0}
 #define pwn4c_v1_Event_init_zero                 {"", 0, {pwn4c_v1_BufferOverflowData_init_zero}}
 #define pwn4c_v1_BufferOverflowData_init_zero    {0, 0, 0}
 #define pwn4c_v1_Response_init_zero              {"", _pwn4c_v1_Status_MIN, false, pwn4c_v1_Error_init_zero, 0, {pwn4c_v1_ChallengeData_init_zero}}
@@ -874,6 +879,8 @@ extern "C" {
 #define pwn4c_v1_UpgradeParams_sha256_tag        1
 #define pwn4c_v1_UpgradeParams_size_tag          2
 #define pwn4c_v1_UpgradeParams_url_tag           3
+#define pwn4c_v1_UpgradeParams_signature_tag     4
+#define pwn4c_v1_UpgradeParams_target_tag        5
 #define pwn4c_v1_Request_get_challenge_tag       1
 #define pwn4c_v1_Request_auth_tag                2
 #define pwn4c_v1_Request_get_status_tag          3
@@ -1108,6 +1115,7 @@ extern "C" {
 #define pwn4c_v1_UpgradeProgress_rebooting_tag   9
 #define pwn4c_v1_UpgradeProgress_state_tag       10
 #define pwn4c_v1_UpgradeProgress_terminal_tag    11
+#define pwn4c_v1_UpgradeProgress_hotswap_tag     12
 #define pwn4c_v1_BufferOverflowData_buffer_size_bytes_tag 1
 #define pwn4c_v1_BufferOverflowData_channel_tag  2
 #define pwn4c_v1_BufferOverflowData_dropped_frames_tag 3
@@ -1369,7 +1377,9 @@ X(a, STATIC,   OPTIONAL, STRING,   ssid,              6)
 #define pwn4c_v1_UpgradeParams_FIELDLIST(X, a) \
 X(a, STATIC,   OPTIONAL, STRING,   sha256,            1) \
 X(a, STATIC,   OPTIONAL, INT32,    size,              2) \
-X(a, STATIC,   OPTIONAL, STRING,   url,               3)
+X(a, STATIC,   OPTIONAL, STRING,   url,               3) \
+X(a, STATIC,   OPTIONAL, STRING,   signature,         4) \
+X(a, STATIC,   OPTIONAL, STRING,   target,            5)
 #define pwn4c_v1_UpgradeParams_CALLBACK NULL
 #define pwn4c_v1_UpgradeParams_DEFAULT NULL
 
@@ -1717,7 +1727,8 @@ X(a, STATIC,   SINGULAR, INT32,    op_id,             7) \
 X(a, STATIC,   SINGULAR, INT32,    progress_pct,      8) \
 X(a, STATIC,   SINGULAR, BOOL,     rebooting,         9) \
 X(a, STATIC,   SINGULAR, STRING,   state,            10) \
-X(a, STATIC,   SINGULAR, BOOL,     terminal,         11)
+X(a, STATIC,   SINGULAR, BOOL,     terminal,         11) \
+X(a, STATIC,   SINGULAR, BOOL,     hotswap,          12)
 #define pwn4c_v1_UpgradeProgress_CALLBACK NULL
 #define pwn4c_v1_UpgradeProgress_DEFAULT NULL
 
@@ -2003,8 +2014,8 @@ extern const pb_msgdesc_t pwn4c_v1_Frame_msg;
 #define pwn4c_v1_StopRogueApParams_size          0
 #define pwn4c_v1_TxPowerData_size                26
 #define pwn4c_v1_UpgradeData_size                99
-#define pwn4c_v1_UpgradeParams_size              335
-#define pwn4c_v1_UpgradeProgress_size            288
+#define pwn4c_v1_UpgradeParams_size              483
+#define pwn4c_v1_UpgradeProgress_size            290
 #define pwn4c_v1_WifiConnectData_size            70
 #define pwn4c_v1_WifiConnectParams_size          156
 #define pwn4c_v1_WifiConnectProgress_size        300

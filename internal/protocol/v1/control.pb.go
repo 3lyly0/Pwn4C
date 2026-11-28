@@ -1853,6 +1853,8 @@ type UpgradeParams struct {
 	Sha256        *string                `protobuf:"bytes,1,opt,name=sha256,proto3,oneof" json:"sha256,omitempty"`
 	Size          *int32                 `protobuf:"varint,2,opt,name=size,proto3,oneof" json:"size,omitempty"`
 	Url           *string                `protobuf:"bytes,3,opt,name=url,proto3,oneof" json:"url,omitempty"`
+	Signature     *string                `protobuf:"bytes,4,opt,name=signature,proto3,oneof" json:"signature,omitempty"`
+	Target        *string                `protobuf:"bytes,5,opt,name=target,proto3,oneof" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1904,6 +1906,20 @@ func (x *UpgradeParams) GetSize() int32 {
 func (x *UpgradeParams) GetUrl() string {
 	if x != nil && x.Url != nil {
 		return *x.Url
+	}
+	return ""
+}
+
+func (x *UpgradeParams) GetSignature() string {
+	if x != nil && x.Signature != nil {
+		return *x.Signature
+	}
+	return ""
+}
+
+func (x *UpgradeParams) GetTarget() string {
+	if x != nil && x.Target != nil {
+		return *x.Target
 	}
 	return ""
 }
@@ -4679,6 +4695,7 @@ type UpgradeProgress struct {
 	Rebooting     bool                   `protobuf:"varint,9,opt,name=rebooting,proto3" json:"rebooting,omitempty"`
 	State         string                 `protobuf:"bytes,10,opt,name=state,proto3" json:"state,omitempty"`
 	Terminal      bool                   `protobuf:"varint,11,opt,name=terminal,proto3" json:"terminal,omitempty"`
+	Hotswap       bool                   `protobuf:"varint,12,opt,name=hotswap,proto3" json:"hotswap,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4786,6 +4803,13 @@ func (x *UpgradeProgress) GetState() string {
 func (x *UpgradeProgress) GetTerminal() bool {
 	if x != nil {
 		return x.Terminal
+	}
+	return false
+}
+
+func (x *UpgradeProgress) GetHotswap() bool {
+	if x != nil {
+		return x.Hotswap
 	}
 	return false
 }
@@ -5706,14 +5730,19 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\x06_shareB\a\n" +
 	"\x05_ssid\"\x12\n" +
 	"\x10WifiStatusParams\"\x16\n" +
-	"\x14WifiDisconnectParams\"x\n" +
+	"\x14WifiDisconnectParams\"\xd1\x01\n" +
 	"\rUpgradeParams\x12\x1b\n" +
 	"\x06sha256\x18\x01 \x01(\tH\x00R\x06sha256\x88\x01\x01\x12\x17\n" +
 	"\x04size\x18\x02 \x01(\x05H\x01R\x04size\x88\x01\x01\x12\x15\n" +
-	"\x03url\x18\x03 \x01(\tH\x02R\x03url\x88\x01\x01B\t\n" +
+	"\x03url\x18\x03 \x01(\tH\x02R\x03url\x88\x01\x01\x12!\n" +
+	"\tsignature\x18\x04 \x01(\tH\x03R\tsignature\x88\x01\x01\x12\x1b\n" +
+	"\x06target\x18\x05 \x01(\tH\x04R\x06target\x88\x01\x01B\t\n" +
 	"\a_sha256B\a\n" +
 	"\x05_sizeB\x06\n" +
-	"\x04_url\"J\n" +
+	"\x04_urlB\f\n" +
+	"\n" +
+	"_signatureB\t\n" +
+	"\a_target\"J\n" +
 	"\rChallengeData\x12#\n" +
 	"\rauth_required\x18\x01 \x01(\bR\fauthRequired\x12\x14\n" +
 	"\x05nonce\x18\x02 \x01(\tR\x05nonce\"0\n" +
@@ -5972,7 +6001,7 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\x04ssid\x18\b \x01(\tR\x04ssid\x12\x14\n" +
 	"\x05state\x18\t \x01(\tR\x05state\x12\x1a\n" +
 	"\bterminal\x18\n" +
-	" \x01(\bR\bterminal\"\xb6\x02\n" +
+	" \x01(\bR\bterminal\"\xd0\x02\n" +
 	"\x0fUpgradeProgress\x12\x1d\n" +
 	"\n" +
 	"bytes_done\x18\x01 \x01(\x05R\tbytesDone\x12\x1f\n" +
@@ -5988,7 +6017,8 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\trebooting\x18\t \x01(\bR\trebooting\x12\x14\n" +
 	"\x05state\x18\n" +
 	" \x01(\tR\x05state\x12\x1a\n" +
-	"\bterminal\x18\v \x01(\bR\bterminal\"\xd2\x02\n" +
+	"\bterminal\x18\v \x01(\bR\bterminal\x12\x18\n" +
+	"\ahotswap\x18\f \x01(\bR\ahotswap\"\xd2\x02\n" +
 	"\x05Event\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12G\n" +
 	"\x0fbuffer_overflow\x18\n" +

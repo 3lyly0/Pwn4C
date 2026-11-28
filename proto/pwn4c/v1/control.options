@@ -18,6 +18,8 @@ pwn4c.v1.WifiConnectParams.psk max_size:64
 pwn4c.v1.WifiConnectParams.ssid max_size:33
 pwn4c.v1.UpgradeParams.sha256 max_size:65
 pwn4c.v1.UpgradeParams.url max_size:256
+pwn4c.v1.UpgradeParams.signature max_size:129
+pwn4c.v1.UpgradeParams.target max_size:16
 pwn4c.v1.Error.code max_size:40
 pwn4c.v1.Error.message max_size:160
 pwn4c.v1.ChallengeData.nonce max_size:33
