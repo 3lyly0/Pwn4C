@@ -9,6 +9,13 @@ import (
 	"github.com/3lyly0/Pwn4C/internal/drone"
 )
 
+// cleanupContext bounds a radio-restoring RPC after a job has been killed. The
+// job context is already canceled at that point, so cleanup uses a fresh short
+// deadline instead of skipping the restore entirely.
+func cleanupContext() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), 5*time.Second)
+}
+
 func (s *shellState) launch(kind Kind, run func(ctx context.Context, log func(string), setProgress func(string)) error) {
 	snap, err := s.jobs.Start(kind, run)
 	if err != nil {
@@ -23,11 +30,10 @@ func (s *shellState) startHarvest(channel int, bssid, outPath string, timeout in
 	session := s.session
 	ops := s.ops
 	s.launch(KindHarvest, func(ctx context.Context, log func(string), setProgress func(string)) error {
-		bg := context.Background()
 		var st *drone.StatusData
-		err := session.Once(bg, func(c *drone.ControlClient) error {
+		err := session.Once(ctx, func(c *drone.ControlClient) error {
 			var err error
-			st, err = c.GetStatus(bg)
+			st, err = c.GetStatus(ctx)
 			return err
 		})
 		if err != nil {
@@ -35,28 +41,30 @@ func (s *shellState) startHarvest(channel int, bssid, outPath string, timeout in
 		}
 		weStarted := false
 		if !st.MonitorActive {
-			if err := session.Once(bg, func(c *drone.ControlClient) error {
-				return c.StartMonitorOpts(bg, channel, true, timeout)
+			if err := session.Once(ctx, func(c *drone.ControlClient) error {
+				return c.StartMonitorOpts(ctx, channel, true, timeout)
 			}); err != nil {
 				return err
 			}
 			weStarted = true
 		} else if st.Channel != channel {
-			if err := session.Once(bg, func(c *drone.ControlClient) error {
-				return c.SetChannel(bg, channel)
+			if err := session.Once(ctx, func(c *drone.ControlClient) error {
+				return c.SetChannel(ctx, channel)
 			}); err != nil {
 				return err
 			}
 		}
 		if weStarted {
 			defer func() {
-				_ = session.Once(context.Background(), func(c *drone.ControlClient) error {
-					return c.StopMonitor(context.Background())
+				cctx, cancel := cleanupContext()
+				defer cancel()
+				_ = session.Once(cctx, func(c *drone.ControlClient) error {
+					return c.StopMonitor(cctx)
 				})
 			}()
 		}
-		_ = session.Once(bg, func(c *drone.ControlClient) error {
-			return c.SetFilter(bg, false, "")
+		_ = session.Once(ctx, func(c *drone.ControlClient) error {
+			return c.SetFilter(ctx, false, "")
 		})
 		if kick && bssid != "" {
 			if c := session.Current(); c != nil {
@@ -73,9 +81,9 @@ func (s *shellState) startHarvest(channel int, bssid, outPath string, timeout in
 				return err
 			}
 			var fresh []drone.CriticalFrame
-			err := session.Call(bg, func(c *drone.ControlClient) error {
+			err := session.Call(ctx, func(c *drone.ControlClient) error {
 				var err error
-				fresh, err = cur.Pull(bg, c)
+				fresh, err = cur.Pull(ctx, c)
 				return err
 			})
 			if err != nil {
@@ -85,9 +93,9 @@ func (s *shellState) startHarvest(channel int, bssid, outPath string, timeout in
 				log(fmt.Sprintf("critical frames +%d, acked through %d", len(fresh), cur.LastAcked))
 			}
 			var page []drone.Handshake
-			err = session.Call(bg, func(c *drone.ControlClient) error {
+			err = session.Call(ctx, func(c *drone.ControlClient) error {
 				var err error
-				page, err = c.GetAllHandshakes(bg)
+				page, err = c.GetAllHandshakes(ctx)
 				return err
 			})
 			if err != nil {
@@ -132,21 +140,22 @@ func handshakeKey(h drone.Handshake) string {
 func (s *shellState) startMonitor(channel int, bssid, outPath string, persist bool, ttlSec int) {
 	session := s.session
 	s.launch(KindMonitor, func(ctx context.Context, log func(string), setProgress func(string)) error {
-		bg := context.Background()
-		if err := session.Once(bg, func(c *drone.ControlClient) error {
-			return c.StartMonitorOpts(bg, channel, persist, ttlSec)
+		if err := session.Once(ctx, func(c *drone.ControlClient) error {
+			return c.StartMonitorOpts(ctx, channel, persist, ttlSec)
 		}); err != nil {
 			return err
 		}
 		if !persist {
 			defer func() {
-				_ = session.Once(context.Background(), func(c *drone.ControlClient) error {
-					return c.StopMonitor(context.Background())
+				cctx, cancel := cleanupContext()
+				defer cancel()
+				_ = session.Once(cctx, func(c *drone.ControlClient) error {
+					return c.StopMonitor(cctx)
 				})
 			}()
 		}
-		_ = session.Once(bg, func(c *drone.ControlClient) error {
-			return c.SetFilter(bg, false, bssid)
+		_ = session.Once(ctx, func(c *drone.ControlClient) error {
+			return c.SetFilter(ctx, false, bssid)
 		})
 		log(fmt.Sprintf("monitor channel %d persist=%t ttl=%d -> %s", channel, persist, ttlSec, outPath))
 		var cur drone.CriticalCursor
@@ -159,9 +168,9 @@ func (s *shellState) startMonitor(channel int, bssid, outPath string, persist bo
 				return err
 			}
 			var fresh []drone.CriticalFrame
-			err := session.Call(bg, func(c *drone.ControlClient) error {
+			err := session.Call(ctx, func(c *drone.ControlClient) error {
 				var err error
-				fresh, err = cur.Pull(bg, c)
+				fresh, err = cur.Pull(ctx, c)
 				return err
 			})
 			if err != nil {
@@ -184,33 +193,34 @@ func (s *shellState) startMonitor(channel int, bssid, outPath string, persist bo
 func (s *shellState) startHop(channels []int, dwellMs int) {
 	session := s.session
 	s.launch(KindHopper, func(ctx context.Context, log func(string), setProgress func(string)) error {
-		bg := context.Background()
 		var st *drone.StatusData
-		if err := session.Once(bg, func(c *drone.ControlClient) error {
+		if err := session.Once(ctx, func(c *drone.ControlClient) error {
 			var err error
-			st, err = c.GetStatus(bg)
+			st, err = c.GetStatus(ctx)
 			return err
 		}); err != nil {
 			return err
 		}
 		if !st.MonitorActive {
-			if err := session.Once(bg, func(c *drone.ControlClient) error {
-				return c.StartMonitor(bg, channels[0])
+			if err := session.Once(ctx, func(c *drone.ControlClient) error {
+				return c.StartMonitor(ctx, channels[0])
 			}); err != nil {
 				return err
 			}
 		}
-		if err := session.Once(bg, func(c *drone.ControlClient) error {
-			return c.StartHop(bg, channels, dwellMs)
+		if err := session.Once(ctx, func(c *drone.ControlClient) error {
+			return c.StartHop(ctx, channels, dwellMs)
 		}); err != nil {
 			return err
 		}
 		setProgress(fmt.Sprintf("channels=%v dwell=%dms", channels, dwellMs))
 		log(fmt.Sprintf("hopping %v", channels))
 		<-ctx.Done()
-		_ = session.Once(context.Background(), func(c *drone.ControlClient) error {
-			return c.StopHop(context.Background())
+		cctx, cancel := cleanupContext()
+		_ = session.Once(cctx, func(c *drone.ControlClient) error {
+			return c.StopHop(cctx)
 		})
+		cancel()
 		return ctx.Err()
 	})
 }
@@ -218,28 +228,20 @@ func (s *shellState) startHop(channels []int, dwellMs int) {
 func (s *shellState) startWifiConnect(ssid, password string, hidden bool) {
 	session := s.session
 	s.launch(KindWifiConnect, func(ctx context.Context, log func(string), setProgress func(string)) error {
-		bg := context.Background()
 		log(fmt.Sprintf("joining %q", ssid))
 		if hidden {
 			log("SSID was hidden; the drone will scan for it by name")
 		}
 		var op drone.AcceptedOp
-		if err := session.Once(bg, func(c *drone.ControlClient) error {
+		if err := session.Once(ctx, func(c *drone.ControlClient) error {
 			var err error
-			op, err = c.WifiConnect(bg, ssid, password, "", "", true)
+			op, err = c.WifiConnect(ctx, ssid, password, "", "", true)
 			return err
 		}); err != nil {
 			return err
 		}
-		waitCtx, cancel := context.WithCancel(bg)
+		waitCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
-		go func() {
-			select {
-			case <-ctx.Done():
-				cancel()
-			case <-waitCtx.Done():
-			}
-		}()
 		c := session.Current()
 		if c == nil {
 			return fmt.Errorf("control session down")
@@ -260,9 +262,9 @@ func (s *shellState) startWifiConnect(ssid, password string, hidden bool) {
 			return err
 		}
 		var link *drone.WifiLinkStatus
-		if serr := session.Once(bg, func(c *drone.ControlClient) error {
+		if serr := session.Once(ctx, func(c *drone.ControlClient) error {
 			var err error
-			link, err = c.WifiStatus(bg)
+			link, err = c.WifiStatus(ctx)
 			return err
 		}); serr == nil && link != nil && link.Connected {
 			return nil
@@ -290,24 +292,16 @@ func (s *shellState) startUpgrade(imagePath string) {
 		defer server.Close()
 		imageURL := fmt.Sprintf("http://%s:%d/image", localIP, server.Port())
 		log(fmt.Sprintf("serving %s", imageURL))
-		bg := context.Background()
 		var op drone.AcceptedOp
-		if err := session.Once(bg, func(c *drone.ControlClient) error {
+		if err := session.Once(ctx, func(c *drone.ControlClient) error {
 			var err error
-			op, err = c.Upgrade(bg, imageURL, size, sum)
+			op, err = c.Upgrade(ctx, imageURL, size, sum)
 			return err
 		}); err != nil {
 			return err
 		}
-		waitCtx, cancel := context.WithCancel(bg)
+		waitCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
-		go func() {
-			select {
-			case <-ctx.Done():
-				cancel()
-			case <-waitCtx.Done():
-			}
-		}()
 		c := session.Current()
 		if c == nil {
 			return fmt.Errorf("control session down")

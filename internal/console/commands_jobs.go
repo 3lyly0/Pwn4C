@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -36,15 +37,20 @@ func (s *shellState) doAttach(arg string) {
 		return
 	}
 	stop := make(chan struct{})
+	var once sync.Once
+	detach := func() { once.Do(func() { close(stop) }) }
+	defer detach()
+
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
+	defer signal.Stop(sig)
+
 	go func() {
 		select {
 		case <-sig:
-			close(stop)
+			detach()
 		case <-stop:
 		}
-		signal.Stop(sig)
 	}()
 	s.followAttach(id, stop)
 }

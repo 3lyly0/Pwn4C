@@ -17,6 +17,10 @@ const (
 	reconnectMaxBackoff     = 5 * time.Second
 )
 
+// ErrClientClosed is returned by every command after ReconnectingClient.Close.
+// Close is terminal: the session never redials again.
+var ErrClientClosed = errors.New("drone: control session closed")
+
 // ReconnectConfig describes how a ReconnectingClient finds its drone again
 // after the control socket drops. Dial, Discover and Sleep are injectable so
 // the redial loop can be tested without a radio or a daemon.
@@ -36,7 +40,13 @@ type ReconnectingClient struct {
 	addr      string
 	droneID   string
 	down      bool
+	closed    bool
 	listeners []func(AsyncEvent)
+
+	// reconnectMu serializes redial attempts. The daemon accepts one control
+	// client at a time, so a second caller waits for the in-flight attempt
+	// instead of opening a competing socket.
+	reconnectMu sync.Mutex
 
 	discover func(timeout time.Duration) ([]DiscoveredDrone, error)
 	dial     func(ctx context.Context, addr string) (*ControlClient, error)
@@ -78,9 +88,11 @@ func (r *ReconnectingClient) Current() *ControlClient {
 	return r.inner
 }
 
-// Close closes the current socket and forgets it.
+// Close closes the current socket and marks the session closed. It is terminal:
+// every later Once, Call, or Ensure returns ErrClientClosed and never redials.
 func (r *ReconnectingClient) Close() error {
 	r.mu.Lock()
+	r.closed = true
 	c := r.inner
 	r.inner = nil
 	r.down = true
@@ -108,14 +120,19 @@ func (r *ReconnectingClient) SetDroneID(id string) {
 	r.mu.Unlock()
 }
 
-// Ensure redials only when the session is known to be down or has no socket.
-// A live socket makes this a no-op and sends no request.
+// Ensure redials only when the session is known to be down, has no socket, or
+// the socket was detached by a failed round trip. A live socket makes this a
+// no-op and sends no request.
 func (r *ReconnectingClient) Ensure(ctx context.Context) error {
 	r.mu.Lock()
+	closed := r.closed
 	c := r.inner
-	need := r.down || c == nil || c.conn == nil
+	down := r.down
 	r.mu.Unlock()
-	if !need {
+	if closed {
+		return ErrClientClosed
+	}
+	if !down && c != nil && c.usable() {
 		return nil
 	}
 	return r.reconnect(ctx)
@@ -124,14 +141,18 @@ func (r *ReconnectingClient) Ensure(ctx context.Context) error {
 // Once runs fn one time. A transport error marks the session down and redials,
 // then returns the original error; fn is not run a second time.
 func (r *ReconnectingClient) Once(ctx context.Context, fn func(*ControlClient) error) error {
-	err := fn(r.Current())
+	c, err := r.client(ctx)
+	if err != nil {
+		return err
+	}
+	err = fn(c)
 	if err == nil {
 		return nil
 	}
 	if !transient(err) {
 		return err
 	}
-	r.markDown()
+	r.markDownIfCurrent(c)
 	_ = r.reconnect(ctx)
 	return err
 }
@@ -139,27 +160,63 @@ func (r *ReconnectingClient) Once(ctx context.Context, fn func(*ControlClient) e
 // Call is Once plus one retry: after a transport error it redials and runs fn
 // once more.
 func (r *ReconnectingClient) Call(ctx context.Context, fn func(*ControlClient) error) error {
-	err := fn(r.Current())
+	c, err := r.client(ctx)
+	if err != nil {
+		return err
+	}
+	err = fn(c)
 	if err == nil {
 		return nil
 	}
 	if !transient(err) {
 		return err
 	}
-	r.markDown()
+	r.markDownIfCurrent(c)
 	if rerr := r.reconnect(ctx); rerr != nil {
 		return err
 	}
-	c := r.Current()
-	if c == nil {
+	c, cerr := r.client(ctx)
+	if cerr != nil {
 		return err
 	}
 	return fn(c)
 }
 
-func (r *ReconnectingClient) markDown() {
+// client returns a client for fn to use. It never returns nil with a nil error:
+// when the session has no socket at all it dials first, and when the session is
+// closed it returns ErrClientClosed instead of invoking fn(nil).
+func (r *ReconnectingClient) client(ctx context.Context) (*ControlClient, error) {
 	r.mu.Lock()
-	r.down = true
+	closed := r.closed
+	c := r.inner
+	r.mu.Unlock()
+	if closed {
+		return nil, ErrClientClosed
+	}
+	if c != nil {
+		return c, nil
+	}
+	if err := r.reconnect(ctx); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	c = r.inner
+	closed = r.closed
+	r.mu.Unlock()
+	if closed || c == nil {
+		return nil, ErrClientClosed
+	}
+	return c, nil
+}
+
+// markDownIfCurrent flags the session down only when c is still the installed
+// client. If another caller already replaced it, the transport error belongs to
+// the retired socket and must not trigger a second redial.
+func (r *ReconnectingClient) markDownIfCurrent(c *ControlClient) {
+	r.mu.Lock()
+	if r.inner == c && !r.closed {
+		r.down = true
+	}
 	r.mu.Unlock()
 }
 
@@ -184,15 +241,37 @@ func (r *ReconnectingClient) install(c *ControlClient) {
 	}
 }
 
-// reconnect loops until it installs a live client or ctx is done. r.mu is not
-// held across Dial, Discover or Sleep.
+// reconnect loops until it installs a live client or ctx is done. Attempts are
+// serialized by reconnectMu, so concurrent callers share one dial. r.mu is
+// never held across Dial, Discover, Sleep, or a ControlClient lock.
 func (r *ReconnectingClient) reconnect(ctx context.Context) error {
+	r.reconnectMu.Lock()
+	defer r.reconnectMu.Unlock()
+
+	// Another caller may have restored the socket while this one waited for
+	// the in-flight attempt. Re-check before dialing again.
+	r.mu.Lock()
+	closed := r.closed
+	c := r.inner
+	down := r.down
+	r.mu.Unlock()
+	if closed {
+		return ErrClientClosed
+	}
+	if !down && c != nil && c.usable() {
+		return nil
+	}
+
 	backoff := reconnectInitialBackoff
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		r.mu.Lock()
+		if r.closed {
+			r.mu.Unlock()
+			return ErrClientClosed
+		}
 		addr := r.addr
 		droneID := r.droneID
 		r.mu.Unlock()
@@ -211,7 +290,9 @@ func (r *ReconnectingClient) reconnect(ctx context.Context) error {
 			}
 		}
 		if c != nil {
-			r.swap(c)
+			if !r.swap(c) {
+				return ErrClientClosed
+			}
 			return nil
 		}
 		if serr := r.sleep(ctx, backoff); serr != nil {
@@ -247,9 +328,15 @@ func (r *ReconnectingClient) discoverDrone(ctx context.Context, droneID string) 
 }
 
 // swap installs c, clears the down flag, closes the previous socket when it is
-// a different client, and re-arms the listener fan-out.
-func (r *ReconnectingClient) swap(c *ControlClient) {
+// a different client, and re-arms the listener fan-out. It refuses to install
+// after Close and closes the freshly dialed socket instead.
+func (r *ReconnectingClient) swap(c *ControlClient) bool {
 	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		_ = c.Close()
+		return false
+	}
 	old := r.inner
 	r.inner = c
 	r.down = false
@@ -258,6 +345,7 @@ func (r *ReconnectingClient) swap(c *ControlClient) {
 		_ = old.Close()
 	}
 	r.install(c)
+	return true
 }
 
 // transient reports whether err means the socket is gone rather than the

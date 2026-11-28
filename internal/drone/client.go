@@ -60,6 +60,15 @@ func (c *ControlClient) Close() error {
 	return nil
 }
 
+// usable reports whether the socket is still attached. A failed round trip
+// detaches it (fail), so a session can tell a live client from a dead one
+// without racing the connection pointer.
+func (c *ControlClient) usable() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.conn != nil
+}
+
 // Do sends the proto request and waits for the matching reply.
 // The command string comes from the oneof. id is assigned here.
 func (c *ControlClient) Do(ctx context.Context, req *protocolv1.Request) (*BaseResponse, error) {

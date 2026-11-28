@@ -136,8 +136,10 @@ func (m *Manager) setProgress(j *job, p string) {
 func (m *Manager) finish(j *job, ctx context.Context, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err == nil && ctx.Err() != nil {
-		err = ctx.Err()
+	// Kill cancels the job context. Whatever error the runner unwound with
+	// (often the transport error it was blocked on), a killed job is canceled.
+	if cerr := ctx.Err(); cerr != nil {
+		err = cerr
 	}
 	switch {
 	case errors.Is(err, context.Canceled):
@@ -189,6 +191,46 @@ func (m *Manager) Kill(id string) error {
 	}
 	j.cancel()
 	return nil
+}
+
+// CancelAll cancels every running job and returns how many were running. It is
+// used on shell exit, before the control socket is closed, so a job blocked in
+// a reconnect backoff unwinds instead of racing the session teardown.
+func (m *Manager) CancelAll() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, j := range m.jobs {
+		if j.snap.Status == StatusRunning {
+			j.cancel()
+			n++
+		}
+	}
+	return n
+}
+
+// Wait blocks until no job is running or timeout elapses. It reports whether
+// every job stopped in time.
+func (m *Manager) Wait(timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for {
+		m.mu.Lock()
+		running := false
+		for _, j := range m.jobs {
+			if j.snap.Status == StatusRunning {
+				running = true
+				break
+			}
+		}
+		m.mu.Unlock()
+		if !running {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (m *Manager) Attach(id string) (replay []string, live <-chan string, detach func(), err error) {

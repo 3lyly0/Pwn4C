@@ -40,7 +40,7 @@ const shellMenu = `
 `
 
 func (s *shellState) run() {
-	defer s.session.Close()
+	defer s.shutdown()
 
 	for {
 		fmt.Print("\n╔══ Pwn4C shell — ")
@@ -69,6 +69,19 @@ func (s *shellState) run() {
 		if !s.dispatch(line) {
 			return
 		}
+	}
+}
+
+// shutdown stops background jobs before the control socket goes away. A job
+// may be blocked in a reconnect backoff or mid-RPC; canceling it first lets
+// that call unwind against a live session instead of racing the teardown.
+func (s *shellState) shutdown() {
+	if s.jobs != nil {
+		s.jobs.CancelAll()
+		s.jobs.Wait(2 * time.Second)
+	}
+	if s.session != nil {
+		_ = s.session.Close()
 	}
 }
 
