@@ -57,3 +57,8 @@ daemon/tests/pbwire.exe
 Thumbs.db
 .vscode/
 .idea/
+
+# Local build + planning artifacts
+/REFACTOR_PLAN.md
+/daemon/tests/run_hop_tests
+/docs/superpowers/
