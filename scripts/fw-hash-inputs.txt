@@ -1,0 +1,3 @@
+firmware/
+.github/workflows/firmware.yml
+.github/actions/setup-sdk/action.yml
