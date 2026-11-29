@@ -104,12 +104,13 @@ TEST_BIN  := tests/run_tests
 
 HOP_TEST_BIN := tests/run_hop_tests
 
-test: $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig test_fw_hash
+test: $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig test_fw_hash test_sysupgrade_dryrun
 	@echo "[test] running unit tests..."
 	./$(TEST_BIN)
 	./$(HOP_TEST_BIN)
 	./test_ota_sig && echo "PASS: test_ota_sig"
 	./test_fw_hash && echo "PASS: test_fw_hash"
+	./test_sysupgrade_dryrun
 
 $(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c util/run_exec.c capture.c beacon_parse.c eapol_parse.c handshake.c critical/eapol_ring.c client_parse.c clients.c rogue_ap.c control/frame.c third_party/nanopb/pb_common.c third_party/nanopb/pb_encode.c third_party/nanopb/pb_decode.c third_party/nanopb/control.pb.c
 	@mkdir -p tests
@@ -133,7 +134,10 @@ test_ota_sig: tests/test_ota_sig.c crypto/ed25519_verify.c \
 test_fw_hash: tests/test_fw_hash.c ops/fw_hash.c
 	$(CC_NATIVE) $(CFLAGS_NATIVE) -I. -Itests $^ -o $@
 
+test_sysupgrade_dryrun: tests/test_sysupgrade_dryrun.c ops/upgrade_fsm.c util/run_exec.c
+	$(CC_NATIVE) $(CFLAGS_NATIVE) -I. -Itests $^ -o $@
+
 # ── Clean ─────────────────────────────────────────────────────────────────── #
 clean:
-	rm -f $(OBJS) pwn4cd pwn4cd-mips $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig test_fw_hash
+	rm -f $(OBJS) pwn4cd pwn4cd-mips $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig test_fw_hash test_sysupgrade_dryrun
 	@echo "[clean] done"

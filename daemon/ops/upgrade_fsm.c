@@ -118,15 +118,22 @@ static void up_emit_hotswap(daemon_t *d, int bytes_done, int pct)
     u.pct = pct;
 }
 
-static void up_fail(daemon_t *d, const char *code, const char *msg)
+static void up_fail_artifact(daemon_t *d, const char *path, const char *code,
+                             const char *msg)
 {
-    char path[PATH_MAX];
-
-    if (upgrade_tmp_path(d, path, sizeof(path)) == 0) {
+    if (path != NULL) {
         (void)unlink(path);
     }
     up_emit(d, "failed", u.pct > 0 ? u.pct : 5, 0, true, false, false, code, msg);
     up_clear();
+}
+
+static void up_fail(daemon_t *d, const char *code, const char *msg)
+{
+    char path[PATH_MAX];
+
+    up_fail_artifact(d, upgrade_tmp_path(d, path, sizeof(path)) == 0 ? path : NULL,
+                     code, msg);
 }
 
 static int up_bytes_done(daemon_t *d)
@@ -428,6 +435,51 @@ static void up_do_daemon_hotswap(daemon_t *d)
     _exit(1);
 }
 
+static const char *up_sysupgrade_bin(void)
+{
+    const char *bin = getenv("PWN4C_SYSUPGRADE_BIN");
+
+    if (bin != NULL && bin[0] != '\0') {
+        return bin;
+    }
+    return "sysupgrade";
+}
+
+static int up_validate_image(const char *path)
+{
+    char *argv[4];
+
+    argv[0] = (char *)up_sysupgrade_bin();
+    argv[1] = "-T";
+    argv[2] = (char *)path;
+    argv[3] = NULL;
+    return util_run_exec(argv, 30);
+}
+
+int upgrade_flash_firmware(daemon_t *d, const char *path, int size)
+{
+    char *argv[3];
+
+    if (up_validate_image(path) != 0) {
+        syslog(LOG_ERR, "upgrade: sysupgrade -T failed, flash aborted");
+        up_fail_artifact(d, path, "UPGRADE_VERIFY_FAILED",
+                         "sysupgrade image validation failed; flash aborted");
+        return -1;
+    }
+    syslog(LOG_INFO, "upgrade: sysupgrade -T passed");
+
+    argv[0] = (char *)up_sysupgrade_bin();
+    argv[1] = (char *)path;
+    argv[2] = NULL;
+    up_emit(d, "flashing", 95, size, false, false, false, "", "");
+    if (util_spawn_detached_argv(argv) < 0) {
+        up_fail_artifact(d, path, "INTERNAL_ERROR", "failed to launch sysupgrade");
+        return -1;
+    }
+    up_emit(d, "rebooting", 100, size, true, true, true, "", "");
+    return 0;
+}
+
 static void up_tick_hw(daemon_t *d)
 {
     switch (u.state) {
@@ -593,22 +645,15 @@ static void up_tick_hw(daemon_t *d)
             return;
         }
         {
-            char  path[PATH_MAX];
-            char *argv[3];
+            char path[PATH_MAX];
 
             if (upgrade_tmp_path(d, path, sizeof(path)) != 0) {
                 up_fail(d, "INTERNAL_ERROR", "staging path too long");
                 return;
             }
-            argv[0] = "sysupgrade";
-            argv[1] = path;
-            argv[2] = NULL;
-            up_emit(d, "flashing", 95, u.size, false, false, false, "", "");
-            if (util_spawn_detached_argv(argv) < 0) {
-                up_fail(d, "INTERNAL_ERROR", "failed to launch sysupgrade");
+            if (upgrade_flash_firmware(d, path, u.size) != 0) {
                 return;
             }
-            up_emit(d, "rebooting", 100, u.size, true, true, true, "", "");
             u.child.pid = 0;
             u.child.stdout_fd = -1;
             u.active = false;

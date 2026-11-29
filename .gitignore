@@ -53,6 +53,7 @@ __pycache__/
 /daemon/tests/run_tests
 /daemon/test_ota_sig
 /daemon/test_fw_hash
+/daemon/test_sysupgrade_dryrun
 daemon/tests/pbwire.bin
 daemon/tests/pbwire.exe
 

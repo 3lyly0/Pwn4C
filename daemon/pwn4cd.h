@@ -605,6 +605,7 @@ int   upgrade_fsm_start(daemon_t *d, const char *id,
 void  upgrade_fsm_tick(daemon_t *d);
 void  upgrade_fsm_abort(daemon_t *d, bool notify);
 bool  upgrade_fsm_busy(void);
+int   upgrade_flash_firmware(daemon_t *d, const char *path, int size);
 
 uint32_t op_alloc_id(daemon_t *d);
 
