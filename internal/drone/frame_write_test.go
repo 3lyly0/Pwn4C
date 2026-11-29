@@ -1,6 +1,7 @@
 package drone
 
 import (
+	"bytes"
 	"net"
 	"testing"
 
@@ -13,6 +14,20 @@ func writeFrame(t *testing.T, c net.Conn, frame *protocolv1.Frame) {
 	t.Helper()
 	if err := wire.WriteFrame(c, frame); err != nil {
 		t.Errorf("write frame: %v", err)
+	}
+}
+
+func writeFrames(t *testing.T, c net.Conn, frames ...*protocolv1.Frame) {
+	t.Helper()
+	var buf bytes.Buffer
+	for _, frame := range frames {
+		if err := wire.WriteFrame(&buf, frame); err != nil {
+			t.Errorf("write frame: %v", err)
+			return
+		}
+	}
+	if _, err := c.Write(buf.Bytes()); err != nil {
+		t.Errorf("write frames: %v", err)
 	}
 }
 

@@ -12,6 +12,7 @@ on:
       - 'daemon/**'
       - '.github/workflows/daemon.yml'
       - '.github/actions/setup-sdk/**'
+  workflow_dispatch:
   workflow_call:
     # Allows release workflow to trigger daemon build
 

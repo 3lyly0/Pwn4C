@@ -156,15 +156,15 @@ var commonSSIDPrefixes = []string{
 	"FreeWiFi", "Free WiFi", "Starbucks WiFi", "WLAN-", "Home-", "MyWiFi",
 }
 
-// RandomSSID returns a plausible SSID with a random four-hex-character suffix,
-// e.g. "TP-LINK_4F2A". The result always fits the 32-byte 802.11 limit.
+// RandomSSID returns a plausible SSID with a random eight-hex-character suffix,
+// e.g. "TP-LINK_4F2A9C31". The result always fits the 32-byte 802.11 limit.
 func RandomSSID() string {
-	var b [2]byte
+	var b [4]byte
 	_, _ = rand.Read(b[:])
 
 	prefix := commonSSIDPrefixes[int(b[0])%len(commonSSIDPrefixes)]
-	if len(prefix) > 27 {
-		prefix = prefix[:27]
+	if len(prefix) > 24 {
+		prefix = prefix[:24]
 	}
-	return fmt.Sprintf("%s%02X%02X", prefix, b[0], b[1])
+	return fmt.Sprintf("%s%02X%02X%02X%02X", prefix, b[0], b[1], b[2], b[3])
 }

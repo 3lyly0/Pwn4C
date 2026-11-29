@@ -14,6 +14,7 @@ on:
       - 'daemon/**'
       - '.github/workflows/firmware.yml'
       - '.github/actions/setup-sdk/**'
+  workflow_dispatch:
   workflow_call:
     # Allows release workflow to trigger firmware build
     inputs:

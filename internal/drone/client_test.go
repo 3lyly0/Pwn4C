@@ -147,8 +147,7 @@ func TestDoReturnsMatchedReplyAfterCancel(t *testing.T) {
 		}
 		defer c.Close()
 		id := readRequestID(t, c)
-		writeFrame(t, c, bufferOverflowEvent())
-		writeFrame(t, c, idleResponse(id))
+		writeFrames(t, c, bufferOverflowEvent(), idleResponse(id))
 
 		id2 := readRequestID(t, c)
 		writeFrame(t, c, idleResponse(id2))
