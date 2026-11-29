@@ -26,6 +26,7 @@ pwn4c.v1.ChallengeData.nonce max_size:33
 pwn4c.v1.StatusData.ap_iface max_size:16
 pwn4c.v1.StatusData.drone_id max_size:32
 pwn4c.v1.StatusData.firmware_version max_size:32
+pwn4c.v1.StatusData.fw_tree_hash max_size:65
 pwn4c.v1.StatusData.mac max_size:18
 pwn4c.v1.StatusData.sta_iface max_size:16
 pwn4c.v1.StatusData.state max_size:16

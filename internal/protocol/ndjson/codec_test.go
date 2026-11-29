@@ -135,7 +135,7 @@ func TestStatusFieldNames(t *testing.T) {
 		"tx_queue_depth", "tx_queue_max", "uptime_seconds", "cpu_temp_celsius",
 		"free_ram_bytes", "firmware_version", "drone_id", "rx_frames", "tx_frames",
 		"inject_frames", "inject_requested", "inject_dropped", "ring_overruns",
-		"inject_failures", "kernel_drops", "iface_recoveries",
+		"inject_failures", "kernel_drops", "iface_recoveries", "fw_tree_hash",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("field count = %d, want %d", len(got), len(want))

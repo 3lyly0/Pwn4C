@@ -273,6 +273,7 @@ typedef struct _pwn4c_v1_StatusData {
     int32_t tx_queue_depth;
     uint32_t tx_queue_max;
     int32_t uptime_seconds;
+    char fw_tree_hash[65];
 } pwn4c_v1_StatusData;
 
 typedef struct _pwn4c_v1_StartMonitorData {
@@ -732,7 +733,7 @@ extern "C" {
 #define pwn4c_v1_UpgradeParams_init_default      {false, "", false, 0, false, "", false, "", false, ""}
 #define pwn4c_v1_ChallengeData_init_default      {0, ""}
 #define pwn4c_v1_AuthData_init_default           {0}
-#define pwn4c_v1_StatusData_init_default         {0, "", 0, 0, "", "", 0, 0, 0, 0, false, 0, 0, 0, "", 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, 0, 0}
+#define pwn4c_v1_StatusData_init_default         {0, "", 0, 0, "", "", 0, 0, 0, 0, false, 0, 0, 0, "", 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, 0, 0, ""}
 #define pwn4c_v1_StartMonitorData_init_default   {0, 0, 0, "", 0}
 #define pwn4c_v1_StopMonitorData_init_default    {0, 0, 0}
 #define pwn4c_v1_RestoreNormalData_init_default  {"", 0}
@@ -799,7 +800,7 @@ extern "C" {
 #define pwn4c_v1_UpgradeParams_init_zero         {false, "", false, 0, false, "", false, "", false, ""}
 #define pwn4c_v1_ChallengeData_init_zero         {0, ""}
 #define pwn4c_v1_AuthData_init_zero              {0}
-#define pwn4c_v1_StatusData_init_zero            {0, "", 0, 0, "", "", 0, 0, 0, 0, false, 0, 0, 0, "", 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, 0, 0}
+#define pwn4c_v1_StatusData_init_zero            {0, "", 0, 0, "", "", 0, 0, 0, 0, false, 0, 0, 0, "", 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, 0, 0, ""}
 #define pwn4c_v1_StartMonitorData_init_zero      {0, 0, 0, "", 0}
 #define pwn4c_v1_StopMonitorData_init_zero       {0, 0, 0}
 #define pwn4c_v1_RestoreNormalData_init_zero     {"", 0}
@@ -939,6 +940,7 @@ extern "C" {
 #define pwn4c_v1_StatusData_tx_queue_depth_tag   25
 #define pwn4c_v1_StatusData_tx_queue_max_tag     26
 #define pwn4c_v1_StatusData_uptime_seconds_tag   27
+#define pwn4c_v1_StatusData_fw_tree_hash_tag     28
 #define pwn4c_v1_StartMonitorData_channel_tag    1
 #define pwn4c_v1_StartMonitorData_monitor_active_tag 2
 #define pwn4c_v1_StartMonitorData_persist_tag    3
@@ -1421,7 +1423,8 @@ X(a, STATIC,   SINGULAR, UINT64,   tx_frames,        23) \
 X(a, STATIC,   SINGULAR, INT32,    tx_power_dbm,     24) \
 X(a, STATIC,   SINGULAR, INT32,    tx_queue_depth,   25) \
 X(a, STATIC,   SINGULAR, UINT32,   tx_queue_max,     26) \
-X(a, STATIC,   SINGULAR, INT32,    uptime_seconds,   27)
+X(a, STATIC,   SINGULAR, INT32,    uptime_seconds,   27) \
+X(a, STATIC,   SINGULAR, STRING,   fw_tree_hash,     28)
 #define pwn4c_v1_StatusData_CALLBACK NULL
 #define pwn4c_v1_StatusData_DEFAULT NULL
 
@@ -2008,7 +2011,7 @@ extern const pb_msgdesc_t pwn4c_v1_Frame_msg;
 #define pwn4c_v1_StartMonitorData_size           59
 #define pwn4c_v1_StartMonitorParams_size         54
 #define pwn4c_v1_StartRogueApParams_size         131
-#define pwn4c_v1_StatusData_size                 351
+#define pwn4c_v1_StatusData_size                 418
 #define pwn4c_v1_StopMonitorData_size            24
 #define pwn4c_v1_StopMonitorParams_size          0
 #define pwn4c_v1_StopRogueApParams_size          0

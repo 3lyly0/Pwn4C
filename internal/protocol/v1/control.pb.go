@@ -2050,6 +2050,7 @@ type StatusData struct {
 	TxQueueDepth    int32   `protobuf:"varint,25,opt,name=tx_queue_depth,json=txQueueDepth,proto3" json:"tx_queue_depth,omitempty"`
 	TxQueueMax      uint32  `protobuf:"varint,26,opt,name=tx_queue_max,json=txQueueMax,proto3" json:"tx_queue_max,omitempty"`
 	UptimeSeconds   int32   `protobuf:"varint,27,opt,name=uptime_seconds,json=uptimeSeconds,proto3" json:"uptime_seconds,omitempty"`
+	FwTreeHash      string  `protobuf:"bytes,28,opt,name=fw_tree_hash,json=fwTreeHash,proto3" json:"fw_tree_hash,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -2271,6 +2272,13 @@ func (x *StatusData) GetUptimeSeconds() int32 {
 		return x.UptimeSeconds
 	}
 	return 0
+}
+
+func (x *StatusData) GetFwTreeHash() string {
+	if x != nil {
+		return x.FwTreeHash
+	}
+	return ""
 }
 
 type StartMonitorData struct {
@@ -5747,7 +5755,7 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\rauth_required\x18\x01 \x01(\bR\fauthRequired\x12\x14\n" +
 	"\x05nonce\x18\x02 \x01(\tR\x05nonce\"0\n" +
 	"\bAuthData\x12$\n" +
-	"\rauthenticated\x18\x01 \x01(\bR\rauthenticated\"\xc9\a\n" +
+	"\rauthenticated\x18\x01 \x01(\bR\rauthenticated\"\xeb\a\n" +
 	"\n" +
 	"StatusData\x12\x1d\n" +
 	"\n" +
@@ -5781,7 +5789,9 @@ const file_pwn4c_v1_control_proto_rawDesc = "" +
 	"\x0etx_queue_depth\x18\x19 \x01(\x05R\ftxQueueDepth\x12 \n" +
 	"\ftx_queue_max\x18\x1a \x01(\rR\n" +
 	"txQueueMax\x12%\n" +
-	"\x0euptime_seconds\x18\x1b \x01(\x05R\ruptimeSecondsB\x10\n" +
+	"\x0euptime_seconds\x18\x1b \x01(\x05R\ruptimeSeconds\x12 \n" +
+	"\ffw_tree_hash\x18\x1c \x01(\tR\n" +
+	"fwTreeHashB\x10\n" +
 	"\x0e_inject_frames\"\xab\x01\n" +
 	"\x10StartMonitorData\x12\x18\n" +
 	"\achannel\x18\x01 \x01(\x05R\achannel\x12%\n" +

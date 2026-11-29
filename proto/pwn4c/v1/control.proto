@@ -184,6 +184,7 @@ message StatusData {
   int32 tx_queue_depth = 25;
   uint32 tx_queue_max = 26;
   int32 uptime_seconds = 27;
+  string fw_tree_hash = 28;
 }
 message StartMonitorData {
   int32 channel = 1;
