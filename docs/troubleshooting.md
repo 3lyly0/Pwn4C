@@ -416,7 +416,8 @@ init system blocks new services.
 with the wrong LAN address (see the JFFS2 section below).
 
 **Fix:**
-1. Wait an additional 60 seconds. First boot with JFFS2 initialization can be slow.
+1. Wait up to 2 minutes. First boot with JFFS2 initialization can be slow; `rcS`
+   does not reach `S95pwn4cd` until `mount_root` finishes.
 2. Try `ping 192.168.4.1`. If reachable, try `pwn4c discover` again.
 3. Try `ping 192.168.1.1` as well — if that answers, the overlay did not
    persist and the drone fell back to the stock OpenWrt LAN address. See

@@ -250,7 +250,7 @@ Transfer takes 20-40 seconds. The LED blinks during flash write. **Do not power 
 
 **Step 4: Wait for reboot**
 
-The router reboots automatically after flashing. First boot takes 45-60 seconds (JFFS2 overlay initialization). The LED turns solid blue when `pwn4cd` is ready.
+The router reboots automatically after flashing. First boot can take up to 2 minutes because the JFFS2 overlay is formatted and synchronised before `rcS` continues; later boots take a few seconds. The LED turns solid blue when `pwn4cd` is ready.
 
 ### B.3 Flash via UART Serial Console
 

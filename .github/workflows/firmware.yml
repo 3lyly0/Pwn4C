@@ -45,6 +45,7 @@ jobs:
           sh -n firmware/files/etc/init.d/pwn4c-net
           sh -n firmware/files/etc/init.d/pwn4c-radio
           sh -n firmware/files/usr/lib/pwn4c/provision.sh
+          sh -n firmware/files/usr/lib/pwn4c/pwn4cd-launch.sh
           sh -n firmware/files/etc/uci-defaults/99-pwn4c
 
   build-image:
@@ -128,6 +129,7 @@ jobs:
           # overlay that uci-defaults writes on first boot.
           test -x /tmp/rootfs/etc/init.d/pwn4c-net
           test -f /tmp/rootfs/usr/lib/pwn4c/provision.sh
+          test -x /tmp/rootfs/usr/lib/pwn4c/pwn4cd-launch.sh
           test -f /tmp/rootfs/etc/uci-defaults/99-pwn4c
           for link in S19pwn4c-net S21pwn4c-radio S95pwn4cd; do
             test -L "/tmp/rootfs/etc/rc.d/$link" || { echo "missing rc.d symlink $link"; exit 1; }
