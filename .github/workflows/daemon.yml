@@ -49,7 +49,7 @@ jobs:
         working-directory: .
         env:
           PWN4C_REQUIRE_DAEMON: "1"
-          PWN4CD_BIN: daemon/pwn4cd
+          PWN4CD_BIN: ${{ github.workspace }}/daemon/pwn4cd
         run: go test ./internal/drone/ -count=1
 
   cross-compile:
