@@ -208,6 +208,8 @@ typedef struct {
     /* OTA Ed25519 public key (64 hex chars, NUL-terminated). */
     char         ota_pubkey_hex[OTA_PUBKEY_HEX_LEN + 1];
     bool         ota_pubkey_loaded;
+    char         fw_tree_hash[65];
+    char         fw_hash_path[256];
 
     /* Self-healing & dead-man failsafe (§4.2) */
     int          idle_timeout_sec;      /* 0 = disabled; >0 = dead-man timer  */
@@ -592,6 +594,9 @@ bool  sta_fsm_busy(void);
 
 /* ops/ota_pubkey.c */
 void  ota_pubkey_load(daemon_t *d, const char *path);
+
+const char *fw_hash_resolve_path(const char *cli_arg);
+void        fw_hash_load(daemon_t *d, const char *path);
 
 /* ops/upgrade_fsm.c — non-blocking UPGRADE */
 int   upgrade_fsm_start(daemon_t *d, const char *id,

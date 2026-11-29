@@ -96,6 +96,7 @@ void cmd_get_status(daemon_t *d, const char *id)
     ctrl_copy_str(msg.firmware_version, sizeof(msg.firmware_version),
                   DAEMON_VERSION);
     ctrl_copy_str(msg.drone_id, sizeof(msg.drone_id), drone_id);
+    ctrl_copy_str(msg.fw_tree_hash, sizeof(msg.fw_tree_hash), d->fw_tree_hash);
     msg.rx_frames = d->frames_captured;
     msg.tx_frames = d->stream_seq;
     msg.has_inject_frames = true;

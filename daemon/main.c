@@ -59,7 +59,8 @@ static void usage(const char *prog)
         "  --psk-file PATH     Read PSK from file (default: /etc/pwn4c.key if present)\n"
         "  --idle-timeout SEC  Dead-man: no control command for SEC seconds closes the client and stops monitor, unless that session was started with persist and a ttl. UDP stream traffic does not count. 0 disables.\n"
         "  --ota-pubkey PATH   Ed25519 public key file for OTA verification (64-char hex)\n"
-        "                      (default: /etc/pwn4c/ota.pub if present; also PWN4C_OTA_PUBKEY env)\n",
+        "                      (default: /etc/pwn4c/ota.pub if present; also PWN4C_OTA_PUBKEY env)\n"
+        "  --fw-hash PATH      Firmware tree hash file (default: /etc/pwn4c/fw.hash; env: PWN4C_FW_HASH)\n",
         prog);
 }
 
@@ -71,6 +72,7 @@ int main(int argc, char *argv[])
     const char *psk_file = PSK_FILE_DEFAULT;
     bool explicit_psk = false;
     const char *ota_pubkey_path_arg = NULL;
+    const char *fw_hash_path_arg = NULL;
 
     /* ── Initialize daemon state ────────────────────────────────────────── */
     memset(&g_daemon, 0, sizeof(g_daemon));
@@ -138,6 +140,8 @@ int main(int argc, char *argv[])
             }
         } else if (strcmp(argv[i], "--ota-pubkey") == 0 && i + 1 < argc) {
             ota_pubkey_path_arg = argv[++i];
+        } else if (strcmp(argv[i], "--fw-hash") == 0 && i + 1 < argc) {
+            fw_hash_path_arg = argv[++i];
         } else if (strcmp(argv[i], "--help") == 0
                 || strcmp(argv[i], "-h") == 0) {
             usage(argv[0]);
@@ -155,6 +159,10 @@ int main(int argc, char *argv[])
             g_daemon.psk_required = true;
         }
     }
+
+    (void)snprintf(g_daemon.fw_hash_path, sizeof(g_daemon.fw_hash_path), "%s",
+                   fw_hash_resolve_path(fw_hash_path_arg));
+    fw_hash_load(&g_daemon, g_daemon.fw_hash_path);
 
     /* ── Open syslog ────────────────────────────────────────────────────── */
     openlog("pwn4cd", LOG_PID | LOG_CONS, LOG_DAEMON);

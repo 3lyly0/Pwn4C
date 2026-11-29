@@ -28,7 +28,7 @@ SRCS := main.c util.c json_parse.c \
         control/handlers_meta.c \
         mock.c wifi_scan.c wifi_sta.c wifi/sta_fsm.c beacon_parse.c \
         eapol_parse.c handshake.c critical/eapol_ring.c critical/flush.c client_parse.c clients.c rogue_ap.c \
-        ops/hop.c ops/deadman.c ops/upgrade_fsm.c ops/ota_pubkey.c \
+        ops/hop.c ops/deadman.c ops/upgrade_fsm.c ops/ota_pubkey.c ops/fw_hash.c \
         third_party/monocypher/monocypher.c crypto/ed25519_verify.c crypto/sha512.c \
         third_party/nanopb/pb_common.c third_party/nanopb/pb_encode.c \
         third_party/nanopb/pb_decode.c third_party/nanopb/control.pb.c
@@ -104,11 +104,12 @@ TEST_BIN  := tests/run_tests
 
 HOP_TEST_BIN := tests/run_hop_tests
 
-test: $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig
+test: $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig test_fw_hash
 	@echo "[test] running unit tests..."
 	./$(TEST_BIN)
 	./$(HOP_TEST_BIN)
 	./test_ota_sig && echo "PASS: test_ota_sig"
+	./test_fw_hash && echo "PASS: test_fw_hash"
 
 $(TEST_BIN): $(TEST_SRCS) tests/run_tests.c json_parse.c util.c util/run_exec.c capture.c beacon_parse.c eapol_parse.c handshake.c critical/eapol_ring.c client_parse.c clients.c rogue_ap.c control/frame.c third_party/nanopb/pb_common.c third_party/nanopb/pb_encode.c third_party/nanopb/pb_decode.c third_party/nanopb/control.pb.c
 	@mkdir -p tests
@@ -129,7 +130,10 @@ test_ota_sig: tests/test_ota_sig.c crypto/ed25519_verify.c \
               crypto/sha512.c third_party/monocypher/monocypher.c
 	$(CC_NATIVE) $(CFLAGS_NATIVE) -I. -Itests $^ -o $@
 
+test_fw_hash: tests/test_fw_hash.c ops/fw_hash.c
+	$(CC_NATIVE) $(CFLAGS_NATIVE) -I. -Itests $^ -o $@
+
 # ── Clean ─────────────────────────────────────────────────────────────────── #
 clean:
-	rm -f $(OBJS) pwn4cd pwn4cd-mips $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig
+	rm -f $(OBJS) pwn4cd pwn4cd-mips $(TEST_BIN) $(HOP_TEST_BIN) test_ota_sig test_fw_hash
 	@echo "[clean] done"
