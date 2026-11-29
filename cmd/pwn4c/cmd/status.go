@@ -58,6 +58,9 @@ var statusCmd = &cobra.Command{
 		fmt.Println("\n================ DRONE TELEMETRY ================")
 		fmt.Printf(" Drone ID         : %s\n", st.DroneID)
 		fmt.Printf(" Firmware         : %s\n", st.FirmwareVersion)
+		if st.FwTreeHash != "" {
+			fmt.Printf(" Firmware Hash    : %s\n", st.FwTreeHash)
+		}
 		fmt.Printf(" State            : %s\n", st.State)
 		fmt.Printf(" Monitor Active   : %t\n", st.MonitorActive)
 		if st.MonitorActive {
