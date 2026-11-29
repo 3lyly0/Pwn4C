@@ -28,6 +28,7 @@ type StatusData struct {
 	CPUTempCelsius  int    `json:"cpu_temp_celsius"`
 	FreeRAMBytes    int64  `json:"free_ram_bytes"`
 	FirmwareVersion string `json:"firmware_version"`
+	FwTreeHash      string `json:"fw_tree_hash"`
 	DroneID         string `json:"drone_id"`
 	RxFrames        uint64 `json:"rx_frames"`
 	// TxFrames is the legacy name for the stream sequence: frames captured and
