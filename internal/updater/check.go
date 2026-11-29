@@ -113,7 +113,7 @@ func Check(ctx context.Context, opts CheckOpts) *Release {
 		ManifestSig:  sigText,
 		AssetBaseURL: base,
 	})
-	if Compare(m.Version, opts.Current) <= 0 {
+	if !opts.Force && Compare(m.Version, opts.Current) <= 0 {
 		return nil
 	}
 	return &Release{Manifest: m, AssetBaseURL: base}

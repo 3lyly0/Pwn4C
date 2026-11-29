@@ -37,7 +37,18 @@ the drone is told to upgrade.`,
 		if len(args) == 1 {
 			target = args[0]
 		}
+		announceCLI := func() bool {
+			if updater.Compare(rel.Manifest.Version, Version) > 0 {
+				return false
+			}
+			fmt.Fprintf(out, "CLI is up to date (%s).\n", Version)
+			return true
+		}
+
 		if updateCLIOnly {
+			if announceCLI() {
+				return nil
+			}
 			return updater.CLIUpdate(ctx, rel.AssetBaseURL, rel.Manifest, Version, updateYes, "", cmd.InOrStdin(), out)
 		}
 
@@ -49,11 +60,20 @@ the drone is told to upgrade.`,
 			if err := updater.SyncDrone(ctx, client, rel.AssetBaseURL, rel.Manifest, Version, updateYes, cmd.InOrStdin(), out); err != nil {
 				return err
 			}
-			if updateDroneOnly || updateDroneFlag {
+			if updateDroneOnly {
+				return nil
+			}
+			if updateDroneFlag {
+				if !announceCLI() {
+					fmt.Fprintf(out, "CLI update available: %s (run: pwn4c update --cli-only).\n", rel.Manifest.Version)
+				}
 				return nil
 			}
 		}
 
+		if announceCLI() {
+			return nil
+		}
 		return updater.CLIUpdate(ctx, rel.AssetBaseURL, rel.Manifest, Version, updateYes, "", cmd.InOrStdin(), out)
 	},
 }

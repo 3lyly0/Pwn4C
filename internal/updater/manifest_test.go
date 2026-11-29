@@ -20,6 +20,21 @@ func setTestKey(t *testing.T) ed25519.PrivateKey {
 	return priv
 }
 
+func TestUpdatesEnabledWithDefaultKey(t *testing.T) {
+	manifestVerifyKey = ManifestPubKeyHex
+	if !updatesEnabled() {
+		t.Fatal("updatesEnabled() = false with the production key")
+	}
+}
+
+func TestUpdatesEnabledWithPlaceholderKey(t *testing.T) {
+	manifestVerifyKey = strings.Repeat("0", 64)
+	t.Cleanup(func() { manifestVerifyKey = ManifestPubKeyHex })
+	if updatesEnabled() {
+		t.Fatal("updatesEnabled() = true with the all-zero placeholder")
+	}
+}
+
 func manifestJSON(version string, schema int) []byte {
 	m := Manifest{
 		SchemaVersion: schema,

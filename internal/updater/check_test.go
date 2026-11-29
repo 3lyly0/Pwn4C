@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -101,6 +102,21 @@ func TestCheckNotNewer(t *testing.T) {
 	}
 }
 
+func TestCheckForceReturnsCurrentRelease(t *testing.T) {
+	isolateCache(t)
+	body, sig := signedRelease(t)
+	srv, _ := newReleaseServer(t, releaseServerConfig{body: body, sig: sig, includeSig: true})
+	t.Setenv("PWN4C_RELEASE_API_URL", srv.URL+"/releases/latest")
+
+	rel := Check(context.Background(), CheckOpts{Force: true, Current: "v1.2.3"})
+	if rel == nil {
+		t.Fatal("Check returned nil for the current version with Force")
+	}
+	if rel.Manifest.Version != "v1.2.3" {
+		t.Fatalf("version = %q", rel.Manifest.Version)
+	}
+}
+
 func TestCheckCachesUpToDateManifest(t *testing.T) {
 	isolateCache(t)
 	body, sig := signedRelease(t)
@@ -139,6 +155,8 @@ func TestCheckDisabledByEnv(t *testing.T) {
 
 func TestCheckDisabledByPlaceholderKey(t *testing.T) {
 	isolateCache(t)
+	manifestVerifyKey = strings.Repeat("0", 64)
+	t.Cleanup(func() { manifestVerifyKey = ManifestPubKeyHex })
 	body := manifestJSON("v1.2.3", 1)
 	srv, hits := newReleaseServer(t, releaseServerConfig{body: body, sig: []byte("00"), includeSig: true})
 	t.Setenv("PWN4C_RELEASE_API_URL", srv.URL+"/releases/latest")
