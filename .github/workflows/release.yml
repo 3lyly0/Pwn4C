@@ -61,6 +61,87 @@ jobs:
           path: release-dist/
           merge-multiple: true
 
+      - name: Generate and sign release manifest
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+        run: |
+          if [ -z "${OTA_SIGNING_KEY:-}" ]; then
+            echo "::error::OTA_SIGNING_KEY is not configured; refusing to publish an unsigned release."
+            exit 1
+          fi
+          TAG="${{ github.ref_name }}"
+          DAEMON_VER="$(strings release-dist/pwn4cd-mips | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
+          if [ -z "$DAEMON_VER" ]; then
+            DAEMON_VER="$TAG"
+          fi
+          sh scripts/make-release-manifest.sh release-dist "$TAG" "$DAEMON_VER"
+
+      - name: Validate release manifest
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          with open("release-dist/release-manifest.json", encoding="utf-8") as f:
+              m = json.load(f)
+
+          hex64 = re.compile(r"^[0-9a-f]{64}$")
+          hex128 = re.compile(r"^[0-9a-f]{128}$")
+
+          def need(cond, msg):
+              if not cond:
+                  print("::error::" + msg)
+                  sys.exit(1)
+
+          need(m.get("schema_version") == 1, "schema_version must be 1")
+          need(isinstance(m.get("proto_version"), int) and m["proto_version"] > 0, "proto_version must be a positive integer")
+          need(bool(hex64.match(m.get("fw_tree_hash", ""))), "fw_tree_hash must be 64 lowercase hex chars")
+          need(bool(m.get("version")), "version is missing")
+          need(bool(m.get("min_cli_version")), "min_cli_version is missing")
+          need(bool(m.get("daemon_version")), "daemon_version is missing")
+
+          cli = m.get("cli") or {}
+          need(set(cli) == {"windows-amd64", "linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"}, "cli entries are incomplete")
+          for key, entry in cli.items():
+              need(bool(hex64.match(entry.get("sha256", ""))), "cli." + key + ".sha256 is not 64 lowercase hex chars")
+              need(os.path.isfile(os.path.join("release-dist", entry.get("asset", ""))), "cli." + key + " asset is missing")
+
+          drone = m.get("drone") or {}
+          for key in ("daemon", "firmware"):
+              entry = drone.get(key) or {}
+              need(bool(hex64.match(entry.get("sha256", ""))), "drone." + key + ".sha256 is not 64 lowercase hex chars")
+              need(bool(hex128.match(entry.get("ed25519_sig", ""))), "drone." + key + ".ed25519_sig is not 128 lowercase hex chars")
+              need(os.path.isfile(os.path.join("release-dist", entry.get("asset", ""))), "drone." + key + " asset is missing")
+
+          print("Release manifest validated")
+          PY
+
+      - name: Verify manifest signature
+        run: |
+          if [ ! -f internal/updater/pubkey.go ]; then
+            echo "::error::internal/updater/pubkey.go is missing; cannot verify the release manifest signature."
+            exit 1
+          fi
+          PUB_HEX=$(sed -n 's/.*ManifestPubKeyHex[[:space:]]*=[[:space:]]*"\([0-9a-fA-F]\{64\}\)".*/\1/p' internal/updater/pubkey.go | head -n1 | tr 'A-F' 'a-f')
+          if [ -z "$PUB_HEX" ]; then
+            echo "::error::ManifestPubKeyHex not found in internal/updater/pubkey.go"
+            exit 1
+          fi
+          if [ "$PUB_HEX" = "0000000000000000000000000000000000000000000000000000000000000000" ]; then
+            echo "::error::ManifestPubKeyHex is still the placeholder; refusing to publish."
+            exit 1
+          fi
+          SIG_HEX=$(tr -d '\r\n' < release-dist/release-manifest.json.sig)
+          if ! printf '%s' "$SIG_HEX" | grep -qE '^[0-9a-f]{128}$'; then
+            echo "::error::release-manifest.json.sig is not 128 lowercase hex chars"
+            exit 1
+          fi
+          printf '302a300506032b6570032100%s' "$PUB_HEX" | xxd -r -p > "$RUNNER_TEMP/manifest.pub.der"
+          printf '%s' "$SIG_HEX" | xxd -r -p > "$RUNNER_TEMP/manifest.sig"
+          openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/manifest.pub.der" -keyform DER \
+            -rawin -sigfile "$RUNNER_TEMP/manifest.sig" -in release-dist/release-manifest.json \
+            || { echo "::error::release manifest signature verification failed"; exit 1; }
+          echo "Manifest signature OK"
+
       # Compute SHA256 checksums for all release assets
       - name: Generate Checksums
         run: |
