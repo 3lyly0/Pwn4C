@@ -9,6 +9,7 @@ import (
 
 	"github.com/3lyly0/Pwn4C/internal/config"
 	"github.com/3lyly0/Pwn4C/internal/drone"
+	"github.com/3lyly0/Pwn4C/internal/updater"
 	"golang.org/x/term"
 )
 
@@ -39,6 +40,9 @@ type shellState struct {
 	outDir   string
 	band     string
 	droneID  string
+
+	updateCh       <-chan *updater.Release
+	updateNotified bool
 }
 
 func (s *shellState) rpc() *drone.ControlClient {

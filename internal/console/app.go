@@ -11,6 +11,7 @@ import (
 
 	"github.com/3lyly0/Pwn4C/internal/config"
 	"github.com/3lyly0/Pwn4C/internal/drone"
+	"github.com/3lyly0/Pwn4C/internal/updater"
 )
 
 const shellMenu = `
@@ -55,6 +56,9 @@ func (s *shellState) run() {
 		}
 		fmt.Println(" ══╗")
 		fmt.Print(shellMenu)
+		if notice := s.pendingUpdateNotice(); notice != "" {
+			fmt.Println(notice)
+		}
 		fmt.Print("pwn4c> ")
 		line, err := s.readLine()
 		if err != nil {
@@ -207,15 +211,40 @@ func (s *shellState) startReceiver(outPath string) (*drone.FrameReceiver, *atomi
 // before calling Run. Close happens when the menu returns.
 func Run(client *drone.ControlClient, target string, in *bufio.Reader, ops Ops, prof *config.Profile) {
 	session := drone.NewReconnecting(client, drone.ReconnectConfig{Addr: target})
+	updates := make(chan *updater.Release, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if rel := updater.Check(ctx, updater.CheckOpts{Current: drone.ClientVersion}); rel != nil {
+			updates <- rel
+		}
+	}()
 	s := &shellState{
-		session: session,
-		target:  target,
-		in:      in,
-		ops:     ops,
-		jobs:    NewManager(),
+		session:  session,
+		target:   target,
+		in:       in,
+		ops:      ops,
+		jobs:     NewManager(),
+		updateCh: updates,
 	}
 	if prof != nil {
 		s.applyProfile(*prof)
 	}
 	s.run()
+}
+
+func (s *shellState) pendingUpdateNotice() string {
+	if s.updateCh == nil || s.updateNotified {
+		return ""
+	}
+	select {
+	case rel := <-s.updateCh:
+		s.updateNotified = true
+		if rel == nil || rel.Manifest == nil {
+			return ""
+		}
+		return fmt.Sprintf("Update available: pwn4c %s (run: pwn4c update)", rel.Manifest.Version)
+	default:
+		return ""
+	}
 }
