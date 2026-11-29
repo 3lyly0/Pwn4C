@@ -94,6 +94,20 @@ jobs:
           file daemon/pwn4cd-mips | grep -q MIPS
           echo "Daemon binary verified."
 
+      - name: Compute fw_tree_hash
+        id: fw_hash
+        run: |
+          HASH=$(sh scripts/compute-fw-hash.sh)
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Write fw.hash into rootfs overlay
+        run: |
+          mkdir -p firmware/files/etc/pwn4c
+          chmod 0755 firmware/files/etc/pwn4c
+          printf '%s\n' "${{ steps.fw_hash.outputs.hash }}" \
+            > firmware/files/etc/pwn4c/fw.hash
+          chmod 0644 firmware/files/etc/pwn4c/fw.hash
+
       - name: Build Firmware
         run: |
           mkdir -p ~/ib-work dist
@@ -119,6 +133,19 @@ jobs:
             test -e "/tmp/rootfs/etc/rc.d/$link" || { echo "dangling rc.d symlink $link"; exit 1; }
           done
           echo "Daemon + first-boot provisioning verified inside root.squashfs!"
+
+      - name: Assert fw.hash baked into image
+        run: |
+          SQ=$(ls ~/ib-work/openwrt-imagebuilder-*/build_dir/target-*/linux-*/root.squashfs | head -n 1)
+          rm -rf /tmp/rootfs-hash && mkdir -p /tmp/rootfs-hash
+          unsquashfs -d /tmp/rootfs-hash "$SQ" etc/pwn4c
+          test -f /tmp/rootfs-hash/etc/pwn4c/fw.hash \
+            || { echo "FAIL: /etc/pwn4c/fw.hash missing from squashfs"; exit 1; }
+          BAKED=$(tr -d '\n' < /tmp/rootfs-hash/etc/pwn4c/fw.hash)
+          EXPECTED="${{ steps.fw_hash.outputs.hash }}"
+          [ "$BAKED" = "$EXPECTED" ] \
+            || { echo "FAIL: hash mismatch (baked=$BAKED expected=$EXPECTED)"; exit 1; }
+          echo "fw.hash verified in squashfs: $BAKED"
 
       - name: Upload Firmware Artifact
         uses: actions/upload-artifact@v4
