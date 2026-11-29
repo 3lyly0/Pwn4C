@@ -19,6 +19,7 @@ import (
 type ControlClient struct {
 	conn   net.Conn
 	reader *bufio.Reader
+	addr   string
 	mu     sync.Mutex
 	msgSeq int
 
@@ -48,6 +49,10 @@ type BaseResponse struct {
 	Status string          `json:"status"` // "ok" or "error"
 	Data   json.RawMessage `json:"data,omitempty"`
 	Error  *ControlError   `json:"error,omitempty"`
+}
+
+func (c *ControlClient) Addr() string {
+	return c.addr
 }
 
 // Close closes the control connection

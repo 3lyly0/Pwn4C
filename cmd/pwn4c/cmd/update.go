@@ -12,14 +12,18 @@ var (
 	updateDroneOnly bool
 	updateYes       bool
 	updateDroneFlag bool
+	updateTarget    string
 )
 
 var updateCmd = &cobra.Command{
-	Use:   "update",
+	Use:   "update [drone-ip]",
 	Short: "Check for and install updates",
 	Long: `Checks the latest Pwn4C release, verifies its signed manifest, and offers to
-replace this CLI binary after checking its SHA-256.`,
-	Args: cobra.NoArgs,
+replace this CLI binary after checking its SHA-256. With --drone, --drone-only,
+or a target address, the drone is also synced: its firmware and daemon are
+planned against the signed manifest, the artifact is fetched and verified, and
+the drone is told to upgrade.`,
+	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 		out := cmd.OutOrStdout()
@@ -28,9 +32,28 @@ replace this CLI binary after checking its SHA-256.`,
 			fmt.Fprintln(out, "Could not check for updates (offline or unavailable).")
 			return nil
 		}
-		if updateDroneOnly || updateDroneFlag {
-			return nil
+
+		target := updateTarget
+		if len(args) == 1 {
+			target = args[0]
 		}
+		if updateCLIOnly {
+			return updater.CLIUpdate(ctx, rel.AssetBaseURL, rel.Manifest, Version, updateYes, "", cmd.InOrStdin(), out)
+		}
+
+		droneRequested := updateDroneOnly || updateDroneFlag || target != ""
+		if droneRequested {
+			addr := resolveTargetOrExit(target)
+			client := connectOrExit(addr)
+			defer client.Close()
+			if err := updater.SyncDrone(ctx, client, rel.AssetBaseURL, rel.Manifest, Version, updateYes, cmd.InOrStdin(), out); err != nil {
+				return err
+			}
+			if updateDroneOnly || updateDroneFlag {
+				return nil
+			}
+		}
+
 		return updater.CLIUpdate(ctx, rel.AssetBaseURL, rel.Manifest, Version, updateYes, "", cmd.InOrStdin(), out)
 	},
 }
@@ -40,5 +63,6 @@ func init() {
 	updateCmd.Flags().BoolVar(&updateDroneOnly, "drone-only", false, "Only update the drone")
 	updateCmd.Flags().BoolVar(&updateYes, "yes", false, "Skip confirmation prompts")
 	updateCmd.Flags().BoolVar(&updateDroneFlag, "drone", false, "Alias for --drone-only")
+	updateCmd.Flags().StringVar(&updateTarget, "target", "", "Drone IP to sync (defaults to auto-discovery)")
 	rootCmd.AddCommand(updateCmd)
 }

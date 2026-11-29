@@ -36,6 +36,7 @@ const shellMenu = `
  19) kill         cancel a background job
  20) profile      save, load, list, or delete a target profile
      upgrade      flash image: upgrade <path> [--sig <hex>] [--dest firmware|daemon]
+     update       sync drone and CLI from the latest signed release
      monitor      same as listen
 
 `
@@ -99,7 +100,7 @@ func (s *shellState) dispatch(line string) bool {
 	line = strings.ToLower(line)
 
 	switch line {
-	case "jobs", "attach", "kill", "17", "18", "19", "20", "profile", "q", "quit", "exit", "menu", "help", "h", "?":
+	case "jobs", "attach", "kill", "17", "18", "19", "20", "profile", "update", "q", "quit", "exit", "menu", "help", "h", "?":
 	default:
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		err := s.session.Ensure(ctx)
@@ -154,6 +155,8 @@ func (s *shellState) dispatch(line string) bool {
 		s.doProfile(arg)
 	case "upgrade":
 		s.doUpgrade(arg)
+	case "update":
+		s.doUpdate(arg)
 	case "monitor":
 		s.listenPersist = strings.EqualFold(strings.TrimSpace(arg), "persist")
 		s.doListen(false)
@@ -243,8 +246,36 @@ func (s *shellState) pendingUpdateNotice() string {
 		if rel == nil || rel.Manifest == nil {
 			return ""
 		}
-		return fmt.Sprintf("Update available: pwn4c %s (run: pwn4c update)", rel.Manifest.Version)
+		notice := fmt.Sprintf("Update available: pwn4c %s (run: pwn4c update)", rel.Manifest.Version)
+		if droneNotice := s.droneUpdateNotice(rel); droneNotice != "" {
+			notice += "\n" + droneNotice
+		}
+		return notice
 	default:
 		return ""
 	}
+}
+
+func (s *shellState) droneUpdateNotice(rel *updater.Release) string {
+	if s.session == nil || rel == nil || rel.Manifest == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := s.session.Ensure(ctx); err != nil {
+		return ""
+	}
+	client := s.rpc()
+	if client == nil {
+		return ""
+	}
+	st, err := client.GetStatus(ctx)
+	if err != nil {
+		return ""
+	}
+	plan, err := updater.PlanDrone(rel.Manifest, st, updater.ProtoVersion, drone.ClientVersion)
+	if err != nil || plan.Target == "none" {
+		return ""
+	}
+	return "Drone update available (run: update --drone)"
 }

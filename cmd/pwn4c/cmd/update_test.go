@@ -9,7 +9,7 @@ import (
 func resetUpdateFlags(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
-		for _, name := range []string{"cli-only", "drone-only", "yes", "drone"} {
+		for _, name := range []string{"cli-only", "drone-only", "yes", "drone", "target"} {
 			f := updateCmd.Flags().Lookup(name)
 			if f == nil {
 				continue
@@ -21,12 +21,13 @@ func resetUpdateFlags(t *testing.T) {
 		updateDroneOnly = false
 		updateYes = false
 		updateDroneFlag = false
+		updateTarget = ""
 	})
 }
 
 func TestUpdateCommandFlags(t *testing.T) {
 	resetUpdateFlags(t)
-	for _, name := range []string{"cli-only", "drone-only", "yes", "drone"} {
+	for _, name := range []string{"cli-only", "drone-only", "yes", "drone", "target"} {
 		if updateCmd.Flags().Lookup(name) == nil {
 			t.Errorf("missing --%s flag", name)
 		}

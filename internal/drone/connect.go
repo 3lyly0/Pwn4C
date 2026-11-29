@@ -31,6 +31,7 @@ func ConnectControl(ctx context.Context, droneAddr string) (*ControlClient, erro
 	client := &ControlClient{
 		conn:   conn,
 		reader: bufio.NewReader(conn),
+		addr:   droneAddr,
 	}
 
 	psk := DefaultPSK
