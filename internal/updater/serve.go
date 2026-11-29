@@ -90,25 +90,27 @@ func ServeOnce(filePath, droneAddr string) (string, func(), error) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 
-	var once sync.Once
-	done := make(chan struct{})
 	mux := http.NewServeMux()
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	var once sync.Once
+	shutdown := func() {
+		once.Do(func() { _ = srv.Close() })
+	}
 	mux.HandleFunc("/"+token, func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filePath)
-		once.Do(func() { close(done) })
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_ = srv.Shutdown(ctx)
+		}()
 	})
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		_ = srv.Serve(ln)
 	}()
-	go func() {
-		<-done
-		_ = srv.Close()
-	}()
 
 	url := "http://" + net.JoinHostPort(localIP, strconv.Itoa(port)) + "/" + token
-	return url, func() {
-		once.Do(func() { close(done) })
-		_ = srv.Close()
-	}, nil
+	return url, shutdown, nil
 }
