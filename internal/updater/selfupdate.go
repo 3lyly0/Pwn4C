@@ -16,7 +16,21 @@ import (
 
 const maxCLIBytes = 200 * 1024 * 1024
 
-var selfUpdateClient = &http.Client{Timeout: 10 * time.Minute}
+func secureRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return fmt.Errorf("too many redirects")
+	}
+	prev := via[len(via)-1]
+	if prev.URL.Scheme == "https" && req.URL.Scheme != "https" {
+		return fmt.Errorf("refusing https downgrade redirect")
+	}
+	return nil
+}
+
+var selfUpdateClient = &http.Client{
+	Timeout:       10 * time.Minute,
+	CheckRedirect: secureRedirect,
+}
 
 var (
 	replaceBinary  = replaceExecutable
@@ -36,8 +50,11 @@ func CLIUpdate(ctx context.Context, baseURL string, m *Manifest, currentVersion 
 	if !ok {
 		return fmt.Errorf("no binary for this platform (%s)", key)
 	}
-	if entry.Asset == "" || entry.SHA256 == "" {
+	if entry.SHA256 == "" {
 		return fmt.Errorf("manifest entry for %s is incomplete", key)
+	}
+	if err := validateAsset(entry.Asset); err != nil {
+		return fmt.Errorf("manifest entry for %s: %w", key, err)
 	}
 	if baseURL == "" {
 		return fmt.Errorf("no asset base URL")

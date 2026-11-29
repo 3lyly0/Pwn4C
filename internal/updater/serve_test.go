@@ -83,6 +83,22 @@ func TestFetchArtifactHTTPError(t *testing.T) {
 	}
 }
 
+func TestServeOnceShutdownBeforeDownload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "image.bin")
+	if err := os.WriteFile(path, []byte("sysupgrade image"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raw, shutdown, err := ServeOnce(path, "127.0.0.1:9")
+	if err != nil {
+		t.Fatalf("ServeOnce: %v", err)
+	}
+	shutdown()
+	if resp, err := http.Get(raw); err == nil {
+		_ = resp.Body.Close()
+		t.Fatal("server accepted a request after shutdown")
+	}
+}
+
 func TestServeOnce(t *testing.T) {
 	body := []byte("sysupgrade image")
 	path := filepath.Join(t.TempDir(), "image.bin")

@@ -46,6 +46,25 @@ static void test_valid_file(void)
     printf("PASS: valid file\n");
 }
 
+static void test_symlink_rejected(void)
+{
+    daemon_t d;
+    char     target[64];
+    char     link[64];
+
+    memset(&d, 0, sizeof(d));
+    assert(write_temp(target, sizeof(target), VALID_A "\n") == 0);
+    (void)snprintf(link, sizeof(link), "/tmp/pwn4c-fw-hash-link-%ld",
+                   (long)getpid());
+    (void)unlink(link);
+    assert(symlink(target, link) == 0);
+    fw_hash_load(&d, link);
+    (void)unlink(link);
+    (void)unlink(target);
+    assert(strcmp(d.fw_tree_hash, "unknown") == 0);
+    printf("PASS: symlink rejected\n");
+}
+
 static void test_missing_file(void)
 {
     daemon_t d;
@@ -126,6 +145,7 @@ int main(void)
 {
     printf("--- test_fw_hash ---\n");
     test_valid_file();
+    test_symlink_rejected();
     test_missing_file();
     test_malformed_content();
     test_env_override();

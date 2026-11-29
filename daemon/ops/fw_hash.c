@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #define FW_HASH_LEN          64
 #define FW_HASH_UNKNOWN      "unknown"
@@ -28,6 +30,7 @@ void fw_hash_load(daemon_t *d, const char *path)
     char  *p;
     size_t n;
     FILE  *f;
+    int    fd;
 
     (void)snprintf(d->fw_tree_hash, sizeof(d->fw_tree_hash), "%s",
                    FW_HASH_UNKNOWN);
@@ -35,8 +38,13 @@ void fw_hash_load(daemon_t *d, const char *path)
     if (!path || path[0] == '\0') {
         return;
     }
-    f = fopen(path, "r");
+    fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) {
+        return;
+    }
+    f = fdopen(fd, "r");
     if (!f) {
+        (void)close(fd);
         return;
     }
     if (!fgets(buf, sizeof(buf), f)) {

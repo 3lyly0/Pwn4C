@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"path"
 	"strings"
 )
 
@@ -60,5 +61,26 @@ func VerifyManifest(body, sigText []byte) (*Manifest, error) {
 	if m.Version == "" {
 		return nil, fmt.Errorf("manifest version is empty")
 	}
+	for key, entry := range m.CLI {
+		if err := validateAsset(entry.Asset); err != nil {
+			return nil, fmt.Errorf("manifest cli %s: %w", key, err)
+		}
+	}
+	if err := validateAsset(m.Drone.Daemon.Asset); err != nil {
+		return nil, fmt.Errorf("manifest drone daemon: %w", err)
+	}
+	if err := validateAsset(m.Drone.Firmware.Asset); err != nil {
+		return nil, fmt.Errorf("manifest drone firmware: %w", err)
+	}
 	return &m, nil
+}
+
+func validateAsset(asset string) error {
+	if asset == "" {
+		return fmt.Errorf("asset is empty")
+	}
+	if path.Base(asset) != asset || strings.Contains(asset, "..") {
+		return fmt.Errorf("asset %q is not a plain file name", asset)
+	}
+	return nil
 }

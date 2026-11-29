@@ -18,13 +18,18 @@ import (
 
 const fetchSizeCap = 200 * 1024 * 1024
 
+var artifactClient = &http.Client{
+	Timeout:       5 * time.Minute,
+	CheckRedirect: secureRedirect,
+}
+
 func FetchArtifact(ctx context.Context, url, wantSHA string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("User-Agent", "pwn4c-updater")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := artifactClient.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -102,5 +107,8 @@ func ServeOnce(filePath, droneAddr string) (string, func(), error) {
 	}()
 
 	url := "http://" + net.JoinHostPort(localIP, strconv.Itoa(port)) + "/" + token
-	return url, func() { _ = srv.Close() }, nil
+	return url, func() {
+		once.Do(func() { close(done) })
+		_ = srv.Close()
+	}, nil
 }

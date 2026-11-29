@@ -84,7 +84,11 @@ func TestCLIUpdateReplacesBinary(t *testing.T) {
 	if string(got) != string(data) {
 		t.Fatalf("executable content = %q", got)
 	}
-	if !*relaunched {
+	if runtime.GOOS == "windows" {
+		if !strings.Contains(out.String(), "Updated.") {
+			t.Fatalf("output = %q", out.String())
+		}
+	} else if !*relaunched {
 		t.Fatal("relaunch was not called")
 	}
 	if runtime.GOOS != "windows" {
@@ -95,6 +99,26 @@ func TestCLIUpdateReplacesBinary(t *testing.T) {
 		if info.Mode().Perm() != 0o755 {
 			t.Fatalf("mode = %o", info.Mode().Perm())
 		}
+	}
+}
+
+func TestSecureRedirectRejectsHTTPSDowngrade(t *testing.T) {
+	httpsReq, err := http.NewRequest(http.MethodGet, "https://example.test/a", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpReq, err := http.NewRequest(http.MethodGet, "http://example.test/a", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := secureRedirect(httpReq, []*http.Request{httpsReq}); err == nil {
+		t.Fatal("https to http redirect was allowed")
+	}
+	if err := secureRedirect(httpsReq, []*http.Request{httpsReq}); err != nil {
+		t.Fatalf("https to https redirect: %v", err)
+	}
+	if err := secureRedirect(httpReq, []*http.Request{httpReq}); err != nil {
+		t.Fatalf("http to http redirect: %v", err)
 	}
 }
 

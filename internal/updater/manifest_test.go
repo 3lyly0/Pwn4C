@@ -82,6 +82,49 @@ func TestVerifyManifestTamperedBody(t *testing.T) {
 	}
 }
 
+func TestVerifyManifestRejectsUnsafeAsset(t *testing.T) {
+	priv := setTestKey(t)
+	base := manifestJSON("v1.2.3", 1)
+
+	cases := []struct {
+		name   string
+		mutate func(*Manifest)
+	}{
+		{"cli slash", func(m *Manifest) {
+			m.CLI["linux-amd64"] = CLIEntry{Asset: "sub/pwn4c", SHA256: strings.Repeat("b", 64)}
+		}},
+		{"cli dotdot", func(m *Manifest) {
+			m.CLI["linux-amd64"] = CLIEntry{Asset: "..", SHA256: strings.Repeat("b", 64)}
+		}},
+		{"cli empty", func(m *Manifest) {
+			m.CLI["linux-amd64"] = CLIEntry{Asset: "", SHA256: strings.Repeat("b", 64)}
+		}},
+		{"daemon slash", func(m *Manifest) {
+			m.Drone.Daemon.Asset = "sub/pwn4cd-mips"
+		}},
+		{"firmware dotdot", func(m *Manifest) {
+			m.Drone.Firmware.Asset = "../pwn4c-firmware.bin"
+		}},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var m Manifest
+			if err := json.Unmarshal(base, &m); err != nil {
+				t.Fatal(err)
+			}
+			c.mutate(&m)
+			body, err := json.Marshal(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := VerifyManifest(body, signHex(priv, body)); err == nil {
+				t.Fatal("unsafe asset was accepted")
+			}
+		})
+	}
+}
+
 func TestVerifyManifestDisabled(t *testing.T) {
 	body := manifestJSON("v1.2.3", 1)
 	if _, err := VerifyManifest(body, []byte(strings.Repeat("0", 128))); err == nil {

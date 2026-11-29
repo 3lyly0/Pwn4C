@@ -101,6 +101,27 @@ func TestCheckNotNewer(t *testing.T) {
 	}
 }
 
+func TestCheckCachesUpToDateManifest(t *testing.T) {
+	isolateCache(t)
+	body, sig := signedRelease(t)
+	srv, hits := newReleaseServer(t, releaseServerConfig{body: body, sig: sig, includeSig: true})
+	t.Setenv("PWN4C_RELEASE_API_URL", srv.URL+"/releases/latest")
+
+	if rel := Check(context.Background(), CheckOpts{Current: "v1.2.3"}); rel != nil {
+		t.Fatalf("unexpected release %+v", rel)
+	}
+	first := hits.Load()
+	if first == 0 {
+		t.Fatal("first check made no request")
+	}
+	if rel := Check(context.Background(), CheckOpts{Current: "v1.2.3"}); rel != nil {
+		t.Fatalf("unexpected cached release %+v", rel)
+	}
+	if hits.Load() != first {
+		t.Fatalf("second check hit the network: %d -> %d", first, hits.Load())
+	}
+}
+
 func TestCheckDisabledByEnv(t *testing.T) {
 	isolateCache(t)
 	body, sig := signedRelease(t)

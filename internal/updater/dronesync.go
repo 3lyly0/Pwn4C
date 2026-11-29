@@ -214,8 +214,8 @@ func syncDrone(ctx context.Context, client droneControl, baseURL string, m *Mani
 }
 
 func validateDroneEntry(entry DroneEntry) (string, string, error) {
-	if strings.TrimSpace(entry.Asset) == "" {
-		return "", "", errors.New("manifest drone asset is empty")
+	if err := validateAsset(entry.Asset); err != nil {
+		return "", "", err
 	}
 	sha := strings.ToLower(strings.TrimSpace(entry.SHA256))
 	if !isHexLen(sha, 64) {

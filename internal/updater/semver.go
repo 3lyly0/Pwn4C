@@ -17,9 +17,13 @@ func parseSemver(s string) semver {
 	if len(parts) != 3 {
 		return semver{}
 	}
+	patchText := parts[2]
+	if i := strings.IndexAny(patchText, "-+"); i >= 0 {
+		patchText = patchText[:i]
+	}
 	major, err1 := strconv.Atoi(parts[0])
 	minor, err2 := strconv.Atoi(parts[1])
-	patch, err3 := strconv.Atoi(parts[2])
+	patch, err3 := strconv.Atoi(patchText)
 	if err1 != nil || err2 != nil || err3 != nil {
 		return semver{}
 	}
